@@ -1,15 +1,21 @@
 import tsukimiMenu from './menu.json' with {type:'json'}
 // These are local shop prices. The paper menu and visit ledger are separate.
 const shelfBeer=[
- {id:'sapporo',zh:'月见黑标',ja:'月見 黒ラベル',name:'TSUKIMI',priceJPY:550,color:0x522b17,foil:0xe8be63,ink:'#1d2131',paper:'#fff1c8'},
- {id:'asahi',zh:'宵月超爽',ja:'宵月 スーパードライ',name:'Yoizuki',priceJPY:580,color:0x63341c,foil:0xc8ced2,ink:'#171e33',paper:'#e4e3dc'},
- {id:'kirin',zh:'灯火一番榨',ja:'灯 一番搾り',name:'AKARI',priceJPY:600,color:0x694123,foil:0xe1aa4c,ink:'#a12d1e',paper:'#ffe6a3'}
+ {id:'tsukimi',zh:'月见琥珀',ja:'月見 琥珀',name:'TSUKIMI',priceJPY:550,color:0x522b17,foil:0xe8be63,ink:'#1d2131',paper:'#fff1c8'},
+ {id:'yoizuki',zh:'宵月薄霞',ja:'宵月 薄霞',name:'Yoizuki',priceJPY:580,color:0x63341c,foil:0xc8ced2,ink:'#171e33',paper:'#e4e3dc'},
+ {id:'akari',zh:'灯火夕凪',ja:'灯火 夕凪',name:'AKARI',priceJPY:600,color:0x694123,foil:0xe1aa4c,ink:'#a12d1e',paper:'#ffe6a3'}
 ];
 
+// The shop's own moon-and-bird crest, shared by the bottles and wall poster.
+function seal(c,mark,x,y,ink){
+ c.fillStyle=ink;c.beginPath();c.arc(x,y,53,0,Math.PI*2);c.fill();
+ mark(c,x,y,42)
+}
+
 function drawBottle(h,a,x,y,z,k=1,rot=0,left=2,display=true){
- const {T,shape,host,cy,label,PI,displayLabels}=h,asahi=a.id==='asahi',kirin=a.id==='kirin';
- const R=(asahi?.042:kirin?.04:.043)*k;
- const profile=[[.001,0],[.001,.91],[.009,1],[asahi?.164:.156,1],[.179,.94],[kirin?.213:.203,.51],[.221,.411],[.255,.38],[.262,.45],[.269,.45],[.269,.27]];
+ const {T,shape,host,cy,label,PI,displayLabels}=h,yoizuki=a.id==='yoizuki',akari=a.id==='akari';
+ const R=(yoizuki?.042:akari?.04:.043)*k;
+ const profile=[[.001,0],[.001,.91],[.009,1],[yoizuki?.164:.156,1],[.179,.94],[akari?.213:.203,.51],[.221,.411],[.255,.38],[.262,.45],[.269,.45],[.269,.27]];
  const bottle=new T.LatheGeometry(profile.map(([t,r])=>new T.Vector2(R*r,t*k)),24);
  shape(bottle,x,y,z,1,1,1,left?a.color:0x6b5140,false,[0,rot,0]);bottle.dispose();
  const band=(t,r,d,c)=>cy(x,y+t*k,z,r*R,d*k,c);
@@ -20,12 +26,11 @@ function drawBottle(h,a,x,y,z,k=1,rot=0,left=2,display=true){
  const wrap=new T.CylinderGeometry(R*1.018,R*1.018,.111*k,28,1,true);
  const tex=(display&&displayLabels.get(a))||host.texture(896,384,(c,w,H)=>{
    c.fillStyle=a.paper;c.fillRect(0,0,w,H);
-   c.fillStyle=kirin?'#ac4a24':'#b9904c';for(let t of [7,23,352,369])c.fillRect(0,t,w,6);
+   c.fillStyle=akari?'#ac4a24':'#b9904c';for(let t of [7,23,352,369])c.fillRect(0,t,w,6);
    for(let u of [224,672]){
-     if(!asahi){c.fillStyle=kirin?'#bd3e25':'#161921';c.beginPath();for(let j=0;j<10;j++){let A=PI*j/5-PI/2,r=j%2?21:51;c.lineTo(u+r*Math.cos(A),98+r*Math.sin(A))}c.closePath();c.fill()}
-     else label(c,'MOON',u,91,44,'#b92e22',226);
-     c.save();c.translate(u,217);if(asahi)c.transform(1,0,-.16,1,0,0);label(c,a.name,0,0,asahi?93:74,a.ink,256);c.restore();
-     label(c,kirin?'一番搾り':asahi?'生 ビール':'黒ラベル',u,306,42,a.ink,208)
+     seal(c,h.mark,u,98,a.ink);
+     label(c,a.name,u,217,74,a.ink,256);
+     label(c,a.ja,u,306,42,a.ink,208)
    }
  });
  if(display)displayLabels.set(a,tex);
@@ -330,7 +335,7 @@ export function fitOut(h){
      c.save();c.translate(302,457);c.rotate(.21);c.strokeStyle='#fff6d7';c.lineWidth=26;c.strokeRect(68,-80,117,204);
      c.fillStyle='#ffe9a9';c.fillRect(-121,-159,238,350);c.fillStyle='#ffac20';c.fillRect(-105,-124,206,283);
      for(let j=0;j<45;j++){c.fillStyle='#ffe9a8';c.beginPath();c.arc(rand()*175-87,rand()*236-95,3+rand()*4,0,PI*2);c.fill()}
-     label(c,'★',0,0,113,'#302228');for(let j=0;j<7;j++){c.fillStyle='#fff7da';c.beginPath();c.arc(j*33-100,-144+Math.sin(j)*9,37,0,PI*2);c.fill()}c.restore();
+     seal(c,mark,0,0,'#302228');for(let j=0;j<7;j++){c.fillStyle='#fff7da';c.beginPath();c.arc(j*33-100,-144+Math.sin(j)*9,37,0,PI*2);c.fill()}c.restore();
      label(c,'生 ビ ー ル',300,767,71,'#ffe2a2');label(c,'T S U K I M I',300,826,32,'#fff2c7')
    })
  });

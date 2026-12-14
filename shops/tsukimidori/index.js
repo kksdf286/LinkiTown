@@ -19,6 +19,9 @@ export function createShop(ctx) {
   };
   const shop=group(ctx.root,"月見鳥 • TSUKIMIDORI",1.59,.052,1.24);
   shop.scale.set(1.25,.85,.81);
+  // Map the lot's (0,1) doorway and 1.8 m clear opening into the original model.
+  const doorX=-shop.position.x/shop.scale.x, doorZ=(1-shop.position.z)/shop.scale.z;
+  const doorHalf=.9/shop.scale.x, left=doorX-doorHalf, right=doorX+doorHalf;
   const eye=new T.Vector3();
   const block=(x,y,z,w,h,d,c,rx=0,ry=0,rz=0)=>shape(cube,x,y,z,w,h,d,c,false,[rx,ry,rz]);
   const ball=(x,y,z,w,h,d,c)=>shape(sphere,x,y,z,w,h,d,c,false,[0,rand()*3,0]);
@@ -99,17 +102,17 @@ export function createShop(ctx) {
       for(let j=-7;j<=7;j++)b(x+j*.137,4.23,.38,.018,.56,.019,iron)
     }
     glowAt(1.13,4.73,.26,3.4,2.55,.24);
-    // True 1.2 m opening and glazed shopfront
-    solid(-2.275,1.21,-.09,.95,2.42,.18,beam);
-    solid(1.075,.34,-.09,3.35,.68,.18,cedar);
+    // Keep static jambs and glazing outside the sliding panel's passage.
+    solid((left-2.75)/2,1.21,-.09,2.75+left,2.42,.18,beam);
+    solid((right+2.75)/2,.34,-.09,2.75-right,.68,.18,cedar);
     for(let i=0;i<34;i++){
-      const x=-2.69+i*.163;if(x< -1.82||x>-.59)b(x,.35,.013,.13,.69,.024,i%3?beam:cedar)
+      const x=-2.69+i*.163;if(x+.065<=left||x-.065>=right)b(x,.35,.013,.13,.69,.024,i%3?beam:cedar)
     }
     b(0,2.6,-.04,5.5,.88,.18,beam,true);
-    for(let x of [-2.68,-1.87,-.53,1.1,2.68])solid(x,1.33,.014,.14,2.66,.19,dark);
-    for(let y of [.68,2.15,2.49])b(1.08,y,.046,3.31,.096,.15,cedar,true);
+    for(let x of [-2.68,left-.07,right+.07,1.1,2.68])solid(x,1.33,.014,.14,2.66,.19,dark);
+    for(let y of [.68,2.15,2.49])b(1.1,y,.046,3.24,.096,.15,cedar,true);
     for(let i=0;i<16;i++)b(-.44+i*.201,1.42,.045,.034,1.47,.072,beam);
-    b(1.09,1.63,.06,3.2,.037,.064,beam);b(1.09,.72,.115,3.3,.062,.31,oak,true);
+    b(1.09,1.63,.06,3.2,.037,.064,beam);b(1.1,.72,.115,3.24,.062,.31,oak,true);
     const glass=board(1.065,1.418,.009,3.18,1.44,'#98bbd2',(c,w,h)=>{
       for(let i=0;i<390;i++)paint(c,'#fff',w*rand(),h*rand(),1.9,rand()**5*92+2)
     },0,.108);glass.material.side=T.DoubleSide;
@@ -130,10 +133,11 @@ export function createShop(ctx) {
     b(2.48,3.942,.255,.52,1.86,.37,dark,true);
     board(2.48,3.942,.45,.434,1.758,'#d63c2d',vertical('炭火焼鳥','#fff4c5'));
     glowAt(2.5,3.989,.52,1.48,2.65,.37,0xff3d1e);
-    b(-.513,1.337,.165,.26,.59,.085,oak,true);
-    board(-.513,1.337,.213,.237,.578,'#edac5c',vertical('営業中'));
+    b(right+.13,1.337,.165,.26,.59,.085,oak,true);
+    board(right+.13,1.337,.213,.237,.578,'#edac5c',vertical('営業中'));
   });
-  const door=group(shop,'引き戸',-1.2,0,-.147);
+  const door=group(shop,'引き戸',doorX,0,doorZ);
+  door.scale.x=2*doorHalf/1.2;
   batch(door,()=>{
     for(let x of [-.567,.567])b(x,1.06,0,.066,2.12,.083,cedar,true);
     for(let y of [.08,.49,1.52,2.08])b(0,y,0,1.2,.075,.08,cedar);
@@ -146,9 +150,9 @@ export function createShop(ctx) {
   });
   const curtains=[];
   for(let i=0;i<3;i++){
-    const g=group(shop,'暖簾 '+i,-1.83+.612*i,2.354,.269);curtains.push(g);
+    const g=group(shop,'暖簾 '+i,doorX+.612*(i-1),2.415,.269);curtains.push(g);
     batch(g,()=>{
-      const cloth=board(0,-.342,0,.597,.684,'#23354e',(c,w,h)=>{
+      const cloth=board(0,-.235,0,.597,.47,'#23354e',(c,w,h)=>{
         for(let j=0;j<w;j++)paint(c,'rgba(3,7,34,'+(.196+.115*Math.sin(j*.046+i)+.06*rand())+')',j,0,1,h);
         for(let j=0;j<h;j+=3)paint(c,'#bbcaff0a',0,j,w,1);
         label(c,'月見鳥'[i],w*.5,h*.56,h*.43);
@@ -158,7 +162,7 @@ export function createShop(ctx) {
       for(let x of [-.205,.205])b(x,.016,0,.074,.101,.016,0x253152)
     })
   }
-  const lantern=group(shop,'紅提灯',-2.313,2.414,.509);
+  const lantern=group(shop,'紅提灯',-2.414,2.414,.509);
   batch(lantern,()=>{
     cy(0,-.117,0,.016,.235,iron);
     const profile=[[.15,-1.138],[.206,-1.083],[.259,-.988],[.273,-.822],[.273,-.525],[.255,-.378],[.207,-.288],[.15,-.246]];
@@ -176,15 +180,16 @@ export function createShop(ctx) {
   });
   const props=group(shop,'Street furniture');
   batch(props,()=>{
-    rod(-2.13,2.394,.27,-.21,2.394,.27,.026,bronze);
-    for(let [x,z,w,d] of [[-2.25,.67,1.42,1.3],[2.146,.49,1.44,.98],[.24,.33,1.34,1.3],[-3.12,.61,.91,.87],[2.96,.61,.91,.87]])host.shade(x,-.026,z,w,d,.83);
-    for(let x of [-2.56,-1.94]){
+    const boardX=-2.4;
+    rod(doorX-.96,2.455,.27,doorX+.96,2.455,.27,.026,bronze);
+    for(let [x,z,w,d] of [[boardX,.67,1.42,1.3],[2.146,.49,1.44,.98],[.24,.33,1.34,1.3],[-3.12,.61,.91,.87],[2.96,.61,.91,.87]])host.shade(x,-.026,z,w,d,.83);
+    for(let x of [boardX-.31,boardX+.31]){
       block(x,.567,.648,.058,1.151,.062,oak,-.19);
       block(x,.567,.452,.058,1.151,.062,cedar,.19)
     }
-    barrier(-2.25,.63,.74,.57);
-    b(-2.25,.642,.79,.72,.991,.065,bronze,true);
-    board(-2.25,.645,.83,.657,.912,'#152e2a',(c,w,h)=>{
+    barrier(boardX,.63,.74,.57);
+    b(boardX,.642,.79,.72,.991,.065,bronze,true);
+    board(boardX,.645,.83,.657,.912,'#152e2a',(c,w,h)=>{
       label(c,'月見鳥',w*.5,h*.112,56);label(c,'ご案内',w*.5,h*.269,47,'#ffdf72');
       label(c,'店内のカウンターで',w*.5,h*.423,36,'#fff3d8',w*.933);
       label(c,'ご注文ください',w*.5,h*.548,33,'#fff3d8',w*.94);
@@ -326,9 +331,9 @@ export function createShop(ctx) {
     works.tick(dt,time,p,false);
     details.tick(time,dt,p);
     service.tick(time);
-    const near=p&&Math.abs(p.x+1.2)<1.3&&Math.abs(p.z)<1.8;
-    opening=T.MathUtils.damp(opening,near?1.215:0,10,dt);
-    door.position.x=-1.2+opening;
+    const near=p&&Math.abs(p.x-doorX)<1.4&&Math.abs(p.z-doorZ)<1.8;
+    opening=T.MathUtils.damp(opening,near?2*doorHalf+.03:0,10,dt);
+    door.position.x=doorX+opening;
     lantern.rotation.z=Math.sin(time*1.48)*.038;
     curtains.forEach((g,i)=>g.rotation.x=-.046+.057*Math.sin(time*1.77+i*.63));
     coals.material.color.setRGB(.92,.088+.051*Math.sin(7*time),.012)
