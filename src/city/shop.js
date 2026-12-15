@@ -45,7 +45,7 @@ export function disposeTree(root){
 
 // A shop always builds in metres around its own origin. Only the street
 // knows its world offset. No camera, renderer or mutable city state is passed in.
-export function mountShop(info,createShop,announce,state={}){
+export function mountShop(info,createShop,announce,state={},guest=null){
   const meta=Object.freeze({...info,indoor:Object.freeze([...info.indoor])})
   const root=new T.Group()
   root.name=meta.id
@@ -91,12 +91,21 @@ export function mountShop(info,createShop,announce,state={}){
     check(positive(range) && range<=4 && !targets.has(mesh),'交互点重复或超出 4 米')
     targets.set(mesh,{obj:{children:[mesh]},range,use:()=>{if(live)callback()}})
   }
+  // Local preview only. null denotes a closed passage, numbers are
+  // elevations relative to the pavement. Flat v1 shops need no callback.
+  let surface
+  function elevation(x,z){
+    if(!surface)return 0
+    const height=surface(x,z)
+    return height===null?null:Number.isFinite(height)?T.MathUtils.clamp(height,0,7):0
+  }
   function accessible(x,z){
-    return !walls.some(rect=>contains(rect,x,z,RADIUS))
+    return !walls.some(rect=>contains(rect,x,z,RADIUS)) && elevation(x,z)!==null
   }
   function visible(from,to){
     // Intersect the segment with the footprint of each wall. Allow flush signs.
     for(const [x,z,X,Z] of walls){
+      if(guest?.isSeated?.() && from.x>x && from.x<X && from.z>z && from.z<Z)continue
       const dx=to.x-from.x || 1e-9,dz=to.z-from.z || 1e-9
       const a=(x-from.x)/dx,b=(X-from.x)/dx,c=(z-from.z)/dz,d=(Z-from.z)/dz
       const start=Math.max(0,Math.min(a,b),Math.min(c,d))
@@ -137,7 +146,22 @@ export function mountShop(info,createShop,announce,state={}){
   try{
     check(typeof createShop==='function','缺少 createShop(ctx) 导出')
     const say=s=>{if(live && !building)announce(String(s).slice(0,100))}
-    hooks=createShop(Object.freeze({meta,root,box,block,sign,interact,say,state}))??{}
+    const add=guest?{
+      walkSurface(fn){
+        check(building && !surface && typeof fn==='function','行走面须在建店时定义一次')
+        surface=fn
+      },
+      openMenu:spec=>guest.openMenu(spec),
+      stand:()=>guest.stand(),
+      sit:spec=>{
+        const valid=a=>Array.isArray(a) && a.length===3 && a.every(Number.isFinite)
+        if(!valid(spec?.position)||!valid(spec?.lookAt))return false
+        root.updateWorldMatrix(true,false)
+        return guest.sit({...spec,position:root.localToWorld(new T.Vector3(...spec.position)),
+          lookAt:root.localToWorld(new T.Vector3(...spec.lookAt))})
+      }
+    }:{}
+    hooks=createShop(Object.freeze({meta,root,box,block,sign,interact,say,state,...add}))??{}
     building=false
     check(typeof hooks==='object' && !hooks.then && ['update','dispose'].every(k=>hooks[k]===undefined || typeof hooks[k]==='function'),'createShop 必须同步返回生命周期对象或不返回')
     check(root.position.lengthSq()===0 && root.quaternion.w===1 && root.scale.equals(new T.Vector3(1,1,1)),'不要变换根节点')
@@ -146,7 +170,7 @@ export function mountShop(info,createShop,announce,state={}){
     check(within(min.x,min.z) && within(max.x,max.z) && min.y>=-.02 && max.y<=7.001,'模型为空或超出用地')
     for(let z=2.8;z>=-.001;z-=.05)check(accessible(0,z),'门口中央通道被阻挡')
     root.position.y=SIDEWALK
-    return {root,meta,pick,update,accessible,dispose}
+    return {root,meta,pick,update,accessible,elevation,dispose}
   }catch(error){
     dispose()
     throw error

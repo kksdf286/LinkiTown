@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {film} from './city/night.js'
+import {createDiningMenu} from './city/local-dining-controls.js'
 import {createPointerLock} from './city/pointer-lock.mjs'
 import {createHomeBlock} from './tsukimi/block.js'
 import {createStreet} from './city/street.js'
@@ -25,7 +26,7 @@ controls.rotateSpeed=.65
 controls.screenSpacePanning=true
 const home=createHomeBlock(scene)
 const {obstacles,radius,store,clock,reflection,mirror,city,moveRain,doors,signs,rand}=home
-const street=createStreet(scene,home,catalog,startAt)
+const street=createStreet(scene,home,catalog,startAt,{sit:takeSeat,stand:leaveSeat,isSeated:()=>!!seated,openMenu:spec=>diningMenu.open(seated?{...spec,onStand:leaveSeat}:spec)})
 controls.target.x=street.x
 let orbitLot=street.x
 function alignOrbit(){
@@ -52,8 +53,30 @@ aim.id='aim'
 aim.hidden=true
 aim.setAttribute('aria-hidden','true')
 document.body.append(aim)
-let target=null
-const mouse=createPointerLock(canvas,stopMoving,()=>toggleView(),()=>store.explainDrag())
+let target=null,seated=null
+const mouse=createPointerLock(canvas,stopMoving,()=>{if(seated)leaveSeat();else toggleView()},()=>store.explainDrag())
+const diningMenu=createDiningMenu({
+  releasePointer(){const previous=mouse.mode;if(previous!=='off')mouse.set('free');return previous},
+  restorePointer(previous){if(walking && previous==='look')mouse.set('look')}
+})
+function takeSeat({position,lookAt,onStand}){
+  if(!walking)return false
+  const back=seated?.back??{position:walker.position.clone(),rotation:walker.rotation.clone()}
+  seated?.onStand?.()
+  seated={back,onStand}
+  walker.position.copy(position)
+  walker.lookAt(lookAt)
+  stopMoving()
+  return true
+}
+function leaveSeat(){
+  if(!seated)return false
+  const occupied=seated;seated=null
+  walker.position.copy(occupied.back.position)
+  walker.rotation.copy(occupied.back.rotation)
+  occupied.onStand?.()
+  return true
+}
 function trackPointer(e){
   if(e.pointerType!=='mouse' || document.pointerLockElement===canvas)return
   pointer.set(e.clientX,e.clientY)
@@ -81,6 +104,7 @@ function stopMoving(){
   clearTimeout(tapTimer)
 }
 function toggleView(useMouse=true){
+  diningMenu.close({restore:false});leaveSeat()
   walking=!walking
   inside=false
   store.reset()
@@ -99,6 +123,7 @@ function pauseLook(){
 addEventListener('blur',pauseLook)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseLook()})
 addEventListener('keydown',e=>{
+  if(diningMenu.active)return
   // Wait for a solo Alt release so chords (especially Alt+Tab) don't switch modes.
   if(mouse.mode!=='off' && e.key==='Alt' && !e.ctrlKey && !e.metaKey && !e.shiftKey){
     e.preventDefault()
@@ -122,7 +147,7 @@ addEventListener('keydown',e=>{
         return
       }
       if(['KeyQ','KeyB','KeyE','KeyH'].includes(e.code))clearTimeout(tapTimer)
-      if(e.code==='KeyQ')store.putBack()
+      if(e.code==='KeyQ' && !leaveSeat())store.putBack()
       if(e.code==='KeyB')store.basket()
       if(e.code==='KeyE')street.action(mouse.mode==='off'?pick(walker):target)
       if(e.code==='KeyH')store.heat(walker)
@@ -248,6 +273,11 @@ function walk(dt){
   const near=Math.abs(p.x+.725)<1.55 && Math.abs(p.z-.62)<1.7
   slide=T.MathUtils.clamp(slide+(near?2.3:-1.35)*dt,0,.92)
   r.y+=(keys.has('ArrowLeft')-keys.has('ArrowRight'))*dt*2.1
+  if(seated){
+    if(keys.has('KeyW')||keys.has('KeyA')||keys.has('KeyS')||keys.has('KeyD')||
+      keys.has('ArrowUp')||keys.has('ArrowDown')||Math.hypot(stick?.dx||0,stick?.dy||0)>.18)leaveSeat()
+    else return
+  }
   step.set(keys.has('KeyD')-keys.has('KeyA')+(stick?.dx||0),0,
     (keys.has('KeyS')||keys.has('ArrowDown'))-(keys.has('KeyW')||keys.has('ArrowUp'))+(stick?.dy||0))
   const x=p.x,z=p.z
@@ -255,7 +285,7 @@ function walk(dt){
   if(step.x && clearPath(p.x+step.x,p.z,slide))p.x+=step.x
   if(step.z && clearPath(p.x,p.z+step.z,slide))p.z+=step.z
   inside=p.x>-6.55 && p.x<2.85 && p.z> -6.2 && p.z<.62
-  const floor=inside ? .274 : (p.x<4.7 || p.x>=SIDE/2) && p.z<3.64 ? .159 : .005
+  const floor=inside ? .274 : (p.x<4.7 || p.x>=SIDE/2) && p.z<3.64 ? .159+street.elevation(p.x,p.z) : .005
   const distance=Math.hypot(x-p.x,z-p.z)
   if(distance>0){
     const last=Math.floor(foot)

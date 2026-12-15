@@ -116,15 +116,21 @@ export function film(renderer){
   return (scene,camera,inspect,flash,item)=>{
     renderer.getDrawingBufferSize(size)
     target.setSize(size.x,size.y)
-    if(item && item!==marked){
+    if(item && (item!==marked||item.children.length!==mask.children.length)){
       marked=item
       mask.clear()
       for(const part of item.children){
         const mesh=new T.Mesh(part.geometry,mark)
         mesh.matrixAutoUpdate=false
-        mesh.matrix.copy(part.matrixWorld)
         mask.add(mesh)
       }
+    }
+    // A serving can lose a bite or move when another plate is cleared.
+    // Keep the outline on the current geometry while the pointer stays still.
+    if(item)for(let i=0;i<item.children.length;i++){
+      const part=item.children[i],mesh=mask.children[i]
+      mesh.geometry=part.geometry
+      mesh.matrix.copy(part.matrixWorld)
     }
     const alpha=renderer.getClearAlpha()
     if(item){

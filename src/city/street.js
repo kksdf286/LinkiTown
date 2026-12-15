@@ -5,7 +5,7 @@ import {makeScenery} from './scenery.js'
 export const lotAt=x=>Math.max(0,Math.floor((x+SIDE/2)/SIDE))
 
 // One row of addresses. The ground is hidden for the mirror pass, the buildings stay.
-export function createStreet(scene,home,catalog,startAt){
+export function createStreet(scene,home,catalog,startAt,diningGuest=null){
   const tenants=new Map(catalog.map(shop=>[shop.meta.lot,shop]))
   const addresses=[0,...tenants.keys()]
   const last=addresses.at(-1)
@@ -33,7 +33,7 @@ export function createStreet(scene,home,catalog,startAt){
       try{
         if(!states.has(meta.id))states.set(meta.id,{})
         const announce=text=>{if(lot===active)home.store.announce(text)}
-        tile.shop=mountShop(meta,entry.factory(),announce,states.get(meta.id))
+        tile.shop=mountShop(meta,entry.factory(),announce,states.get(meta.id),meta.id==='tsukimidori'?diningGuest:null)
         objects.add(tile.shop.root)
       }catch(error){failed(tile,error)}
     }
@@ -70,6 +70,10 @@ export function createStreet(scene,home,catalog,startAt){
     return !tile.walls.some(b=>Math.abs(local-b.x)<b.w && Math.abs(z-b.z)<b.d) &&
       (!tile.shop || tile.shop.accessible(local,z))
   }
+  function elevation(x,z){
+    const n=lotAt(x)
+    return loaded.get(n)?.shop?.elevation(x-n*SIDE,z)??0
+  }
   function frame(time,dt,walker,rainLevel){
     focus(walker?lotAt(walker.position.x):active,!!walker)
     if(walker)home.city.position.x=walker.position.x
@@ -100,5 +104,5 @@ export function createStreet(scene,home,catalog,startAt){
     for(const tile of loaded.values())tile.ground.visible=!mirroring && tile.objects.visible
   }
   focus(active,false)
-  return {frame,pick,action,canWalk,cycle,mirrorPass,get lot(){return active},get x(){return active*SIDE}}
+  return {frame,pick,action,canWalk,elevation,cycle,mirrorPass,get lot(){return active},get x(){return active*SIDE}}
 }
