@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {GARAGE as G,VEHICLE as V,garageContains,vehicleDoorPoint,clamp01} from './garage-space.js'
 import {createGarageMotorSound} from './garage-motor.js'
+import {createG450d} from './vehicle.js'
 
 const center=(G.railLeft+G.railRight)/2,opening=G.railRight-G.railLeft
 const bottom=G.floor+.003,top=2.79,rollRadius=.23,rollCenterZ=G.doorZ-rollRadius
@@ -191,25 +192,8 @@ export function createGarage(ctx,{onCommand=()=>{},onSettled=()=>{},makeSound=cr
   batch(shell,[[-2.20,2.475,1.77,.16,.085,.12],[-2.20,2.422,1.77,.10,.031,.069]],fixtureMat,'motion-sensor')
   const sensorMat=material(ctx,0x70a897,null)
   batch(shell,[[G.railLeft+.025,.36,G.doorZ-.065,.053,.047,.071],[G.railRight-.025,.36,G.doorZ-.065,.053,.047,.071]],sensorMat,'two-sided-safety-beams')
-  // R3 uses this measured envelope, not a shrunken existing car or fake G body.
-  const envelope=new T.Group();envelope.name='garage-r3-size-calibration';root.add(envelope)
-  const gray=material(ctx,0x5f686e,'paint'),grayTop=material(ctx,0x798389,'paint')
-  batch(envelope,[[V.x,G.floor+.82,V.z,V.bodyWidth,1.08,V.length,.045]],gray,'temporary-body-volume')
-  batch(envelope,[[V.x,G.floor+1.66,V.z+.05,V.bodyWidth-.06,.68,V.length-.25,.018]],grayTop,'temporary-cabin-height-reference')
-  for(const side of [-1,1])for(const end of [-1,1]){
-    const tire=new T.Mesh(new T.CylinderGeometry(.35,.35,.19,20).rotateZ(Math.PI/2),rubber)
-    tire.position.set(V.x+side*.84,G.floor+.35,V.z+end*V.wheelbase/2)
-    tire.name='temporary-axle-and-wheel-marker';envelope.add(tire)
-  }
-  for(const s of [-1,1]){
-    const mirrorW=(V.mirrorWidth-V.bodyWidth)/2
-    const mx=V.x+s*(V.bodyWidth/2+mirrorW/2)
-    batch(envelope,[[mx,G.floor+V.mirrorY,V.mirrorZ,mirrorW,.15,V.mirrorDepth,.019]],hardware,'mirror-clearance-marker')
-    ctx.cuboid(mx,G.floor+V.mirrorY,V.mirrorZ,mirrorW,.15,V.mirrorDepth)
-  }
-  ctx.cuboid(V.x,G.floor+V.height/2,V.z,V.bodyWidth,V.height,V.length)
-  const label=ctx.sign('R3 · G-CLASS 4.90m 尺寸占位',V.x,1.25,V.z+V.length/2+.006,1.60,.15,{bg:'#293035',fg:'#e5d9c3'})
-  label.name='vehicle-calibration-label'
+  // R3 replaces only the temporary full-size calibration geometry.
+  const car=createG450d(ctx,root)
 
   // Continuous side channels and capped drum housing. A 2.448m clear
   // opening stays above the 2m vehicle and 1.70m player.
@@ -335,6 +319,7 @@ export function createGarage(ctx,{onCommand=()=>{},onSettled=()=>{},makeSound=cr
     power+=(Number(lit)-power)*(1-Math.exp(-safeDt*4.8))
     // Local light gradient and actual warm LEDs. No town lights, reflection
     // cameras or rendering loops are created.
+    car.update(power,ctx.weather?.wetness??.7)
     const ambient=.31+.69*power
     wallLit.color.setScalar(ambient);floorLit.color.setScalar(.35+.65*power)
     lampMat.color.setRGB(.14+1.25*power,.113+.88*power,.08+.46*power)
