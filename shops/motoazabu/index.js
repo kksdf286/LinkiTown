@@ -3,10 +3,13 @@ import {house} from './house.js'
 import {contacts} from './night.js'
 import {createCourtyardDoor} from './courtyard-door.js'
 import {createGarage} from './garage.js'
+import {createHomeCarry} from './carry.js'
+import {createEntrance,ENTRY} from './entrance.js'
+import {createLounge} from './lounge.js'
 
 // All coordinates are local to hill-n2. The town owns transforms, movement and audio.
 export function createShop(ctx){
-  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false,garageClosed:true}
+  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false,garageClosed:true,entryLocked:false,loungeLamp:true,readingLamp:true}
   const changed=new Set()
   let warned=false
   function fail(){
@@ -40,13 +43,11 @@ export function createShop(ctx){
     ctx.interact(mesh,action,range)
   }
   const rest=(eye,look)=>()=>ctx.rest(eye,look)
-  target(3.88,.48,.182,3.39,.14,.775,rest([3.88,1.231,.123],[9.96,1.36,-1.32]))
   target(9.325,.532,.72,2.78,.092,.65,rest([9.32,1.205,.72],[10.69,1.71,-.75]))
   target(4.65,3.74,1.356,1.859,.107,.736,rest([4.65,4.48,1.286],[4.66,4.53,2.36]))
   target(4.66,7.032,-.15,2.21,.073,.68,rest([4.66,7.67,-.15],[4.66,7.65,2.38]))
   target(14.87,.632,-1.418,1.93,.144,1.93,rest([14.87,.977,-1.78],[12.54,1.15,-1.06]))
   target(5.45,3.814,-5.02,2.23,.15,.77,rest([5.45,4.55,-4.97],[7.16,4.59,-3.65]))
-  target(2.06,.503,-2.531,.817,.158,.81,rest([2.038,1.237,-2.534],[7.14,1.348,-1.189]))
 
   const bulb=ctx.box(3.28,4.14,1.17,.31,.36,.31,0xffca82)
   const applyLamp=()=>bulb.material.color.setScalar(settings.bowLit===false ? .14 : 1.87).multiply({r:1,g:.617,b:.304})
@@ -68,6 +69,9 @@ export function createShop(ctx){
     onCommand:()=>changed.add('garageClosed'),
     onSettled:closed=>change('garageClosed',closed)
   })
+  const carry=createHomeCarry(ctx)
+  const entrance=createEntrance(ctx,settings,change,carry)
+  const lounge=createLounge(ctx,settings,change,carry)
   const life=living(ctx,settings,change,target,rest)
   let width=0
 
@@ -87,10 +91,12 @@ export function createShop(ctx){
   let greeted=false
   return {
     rainIsolation:0,
-    get heldItem(){return life.heldItem},
+    get heldItem(){return carry.heldItem},
     update({player:p,inside,dt,muted,resting,view}){
       door.update(p,dt)
       garage.update(p,dt,muted,resting,view)
+      entrance.update(p,dt,muted)
+      lounge.update(p,dt,resting,view)
       life.update(p,dt)
       const next=Math.max(0,Math.min(1,width+(settings.curtains?1:-1)*dt*1.65))
       if(next!==width){width=next;model.curtainWidth(width)}
@@ -105,11 +111,15 @@ export function createShop(ctx){
         const t=Math.max(0,Math.min(1,(p.x-7.10)/.39))
         isolation=room*(1-t*t*(3-2*t))
       }
+      if(p&&p.y<1&&Math.abs(p.x)<.90&&p.z>=ENTRY.z-.27&&p.z<1){
+        const outsideVestibule=p.z>ENTRY.z
+        isolation=outsideVestibule?.12+.06*entrance.openness:Math.max(isolation,.40-.14*entrance.openness)
+      }
       const garageIsolation=garage.isolation(p)
       this.rainIsolation=garageIsolation!==null&&inside?garageIsolation:outside ? 0 : isolation
       if(!inside){greeted=false;return}
       if(!greeted&&Math.abs(p.x)<1&&p.z<.85&&p.z>-.7&&p.y<1){
-        ctx.say('右边是客厅。按 E 拉窗帘、用手冲壶，或转动卫浴门旁的铜锁。')
+        ctx.say('右边是客厅。玄关会自动开关门，左侧鞋柜与换鞋凳可使用。')
         greeted=true
       }
     }

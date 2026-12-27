@@ -31,12 +31,15 @@ export function house(ctx,settings) {
   lod.addLevel(close,0)
   lod.addLevel(far,35,.13)
   far.visible=false
-  let detail=false,layer
+  let detail=false,layer,suppress=false
   function level(i){layer=new T.Group();layer.name='L'+i;root.add(layer)}
   const V=(a,b,c)=>new T.Vector3(a,b,c),v=a=>new T.Vector3(...a)
   function family(c){return c===oak||c===floor?'wood':c===slate||c===dark?'iron':c===stone?'stone':c===brass||c===steel?'metal':c===glass?'glass':'plaster'}
   const color=new T.Color()
   function shape(g,x,y,z,c,r=0,kind='matte'){
+    // R5 modular fixtures replace these old visual batches. Preserve the
+    // original seeded UV draws and geometry outside the revised zone.
+    if(suppress){rnd();rnd();g.dispose();return}
     if(kind==='matte')kind=family(c)
     if(r)g.rotateY(r);g.translate(x,y,z)
     const p=g.attributes.position,n=g.attributes.normal,N=p.count
@@ -71,6 +74,7 @@ export function house(ctx,settings) {
     shape(g,x,y,z,c,ry,kind)
   }
   function hit(x,y,z,w,h,d,clear=false){
+    if(suppress)return
     ctx.cuboid(x,y,z,w,h,d,clear?{blocksSight:false}:undefined)
   }
   function solid(x,y,z,w,h,d,c,clear=false){
@@ -329,9 +333,9 @@ export function house(ctx,settings) {
   rect(-.81,-4.02,-.70,-3.59,.06,3.12,trim)
   rect(-.81,-2.59,-.70,-1.94,.06,3.12,trim)
   wetRooms({T,b,round,cyl,beam,shape,tube,hit,lamp})
-  solid(-1.525,.306,-.45,.45,.49,2.14,oak)
+  suppress=true;solid(-1.525,.306,-.45,.45,.49,2.14,oak);suppress=false
   for(let k=0;k<23;k++)b(-1.765,1.75,-1.69+k*.108,.062,2.38,.049,oak)
-  plant(-1.46,.56,-1.19,.176)
+  suppress=true;plant(-1.46,.56,-1.19,.176);suppress=false
   solid(.257,.51,-4.079,2.16,.90,.086,trim)
   b(.257,.988,-4.079,2.17,.075,.108,oak)
   b(-1.63,1.505,-1.739,1.29,1.14,.07,oak)
@@ -411,7 +415,6 @@ export function house(ctx,settings) {
   kitchen();dining()
   // lounge
   hit(4.19,.267,-.646,.799,.356,.799,true)
-  hit(2.07,.42,-2.531,.92,.68,.93,true)
   hit(6.403,.312,.307,.671,.469,.67,true)
   hit(1.734,.844,.278,.219,1.524,.219,true)
   round(3.97,.086,-.655,4.65,.022,2.58,.01,0xe1d7c1,'rug')
@@ -419,10 +422,11 @@ export function house(ctx,settings) {
     for(let j=0;j<3;j++)b(3.97+i*(2.185+j*.025),.098,-.655,.009,.001,2.54,0xb0a48e)
     for(let j=0;j<94;j++)b(3.97+i*2.348,.088,-1.90+j*.027,.071,.004,.009,0xd1c6a8,.14-rnd()*.28)
   }
-  seat(3.88,.216,.082,3.48)
+  suppress=true;seat(3.88,.216,.082,3.48);suppress=false
   lathe(4.19,.096,-.646,[[0,0],[.203,0],[.210,.026],[.192,.218],[.156,.255],[.24,.282],[0,.29]],0x413b36,'wood')
   lathe(4.19,.096,-.646,[[0,.275],[.404,.275],[.45,.298],[.45,.341],[.428,.35],[0,.35]],0x936045,'wood',54)
 
+  suppress=true
   b(4.308,.461,-.791,.215,.031,.175,0x363731,-.232)
   b(4.309,.48,-.791,.207,.009,.171,0xcab488,-.232)
   for(let i=0;i<8;i++)b(4.356,.485,-.827+.008*i,.077,.001,.002,0x343632,-.232)
@@ -435,6 +439,7 @@ export function house(ctx,settings) {
     round(2.142,.61,-2.531+s*.426,.74,.048,.075,.021,oak,'wood')
     beam([2.374,.263,-2.531+s*.426],[2.44,.60,-2.531+s*.426],.0198,oak,'wood')
   }
+  suppress=false
   cyl(6.403,.305,.307,.261,.447,oak,'wood')
   cyl(6.403,.545,.307,.412,.038,floor,'wood',42)
   plant(6.403,.564,.307,.161)
@@ -803,6 +808,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
     }
     tube(path,.0035,c,'cloth',68,true)
   }
+  suppress=true
   for(let j=0;j<3;j++)piping(3.88+1.16*(j-1),.422,.216,1.134,.83,.053,0xc4b69e)
   for(let k=0;k<2;k++){
     let x=5.27+.022*k
@@ -830,6 +836,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
     beam([1.734,1.471,.278],[1.734+Math.cos(t)*.23,1.472,.278+Math.sin(t)*.23],.0024,brass)
   }
   for(let j=0;j<3;j++)b(1.713,1.124+j*.006,.261,.042,.003,.044,dark)
+  suppress=false
   for(let [x,w] of [[1.852,.167],[7.178,.14]]){
     grid(26,4,(u,t)=>[x+u*w,.394+2.437*t+.009*Math.sin(u*18.86),.688+.054*Math.cos(u*24+.22*Math.cos(t*5))],0xd9ccba,'cloth')
   }
@@ -934,8 +941,10 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
       b(3.97+s*(offset+.949),.099,-.655,width,.002,offset*2-width,c,0,'cloth')
     }
   }
+  suppress=true
   b(4.326,.491,-.784,.163,.01,.117,0x854f38,-.215,'cloth')
   cup(4.413,.446,-.515,.048,0x76857c)
+  suppress=false
 
   detail=false
   level(4)

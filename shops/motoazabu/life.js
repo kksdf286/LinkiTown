@@ -21,17 +21,8 @@ export function living(ctx,settings,change,target,rest){
     toggles.push([key,button])
     target(x,y,z,.17,.206,.17,()=>{change(key,!settings[key]);say(label+(settings[key]?'已打开。':'已关闭。'))})
   }
-  switchAt('living',1.36,1.36,.808,'客餐厅灯')
   switchAt('vanity',-1.044,1.19,-1.991,'客卫镜灯')
   switchAt('bedside',16.089,.768,-2.523,'床头灯')
-  // The living-room cord is on the room side of the curtain rail.
-  cyl(2.015,1.96,.588,.009,1.64,brass)
-  cyl(2.015,1.179,.588,.039,.16,0xad7844)
-  target(2.015,1.41,.588,.135,.76,.139,()=>{
-    change('curtains',!settings.curtains)
-    say(settings.curtains?'拉开纱帘，望向月见丘。':'合上了客厅纱帘。')
-  })
-
   // A pocket panel and a brass latch on the fixed jamb. Gates are XZ-only in
   // LinkiTown, so apply the physical barrier only on its own storey.
   const privacy=[]
@@ -164,80 +155,6 @@ export function living(ctx,settings,change,target,rest){
       say(state.time?state.label+'机开始运行，15 秒后结束。':state.label+'机已停止。')
     })
   }
-  // Undercounter fridge: the tambour screen retracts inside the cabinet.
-  const shutter=new T.Group();shutter.name="shutter";shutter.userData.moving=true;root.add(shutter)
-  shutter.position.set(2.982,.944,-4.796)
-  box(0,-.384,0,.559,.768,.056,0x696e70,shutter)
-  box(0,-.368,.037,.52,.663,.017,0x90948e,shutter)
-  box(0,-.694,.056,.357,.027,.04,brass,shutter)
-  box(2.982,.555,-5.285,.561,.763,.03,0x354952)
-  for(const y of [.191,.58,.934])box(2.982,y,-5.041,.558,.03,.489,white)
-  for(let j=0;j<3;j++){
-    const x=2.82+j*.149
-    cyl(x,.707,-4.973,.051,.204,white)
-    cyl(x,.829,-4.973,.033,.049,0x518694)
-    cyl(x,.733,-4.973,.052,.058,0x779391)
-    box(x,.336,-4.972,.104,.245,.124,0x896448)
-  }
-  let cold=false,milk=false,brew=0,held=null
-  const mug=new T.Group()
-  mug.position.set(.186,-.144,-.406);mug.rotation.x=.35
-  cyl(0,0,0,.052,.092,white,mug)
-  const drink=cyl(0,.047,0,.047,.003,0x572c18,mug)
-  mesh(new T.TorusGeometry(.035,.007,8,22),white,.053,.001,0,mug)
-  ctx.onDispose(()=>mug.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}}))
-  const steam=new T.Group();steam.userData.moving=true;root.add(steam);steam.visible=false
-  for(let j=0;j<6;j++){
-    const cloud=mesh(new T.SphereGeometry(.023,8,5),0xfff8e2,3.2,1.276,-5.06,steam)
-    cloud.material.transparent=true;cloud.material.depthWrite=false
-  }
-  const front=box(3.179,.996,-4.693,.12,.026,.02,0x392318)
-  const chilled=box(2.814,.997,-4.693,.12,.026,.02,0x282a28)
-  target(2.982,.566,-4.742,.526,.766,.108,()=>{
-    if(brew){say('请等这壶咖啡冲完。');return}
-    cold=!cold
-    if(cold){milk=true;say('取了鲜奶。对准黑色手冲壶按 E 做拿铁，再按冷柜可改回黑咖啡。')}
-    else{milk=false;say('收起鲜奶，下次冲黑咖啡。')}
-  })
-  const serve=()=>{
-    const label=milk?'拿铁':'黑咖啡'
-    drink.material.color.setHex(milk?0xc1996c:0x572c18)
-    held={label:'喝'+label,model:mug,use(){
-      if(held!==this)return
-      held=null;say('喝完了'+label+'。')
-    }}
-    milk=false;cold=false
-    say(label+'好了。按 F 喝，或对准桌上的杯垫按 E 放下。')
-  }
-  const stations=[]
-  function coaster(x,y,z){
-    cyl(x,y+.008,z,.103,.015,0x795237)
-    const cup=new T.Group();cup.userData.moving=true;root.add(cup);cup.position.set(x,y+.018,z)
-    cyl(0,.05,0,.052,.098,white,cup)
-    const top=cyl(0,.101,0,.047,.004,0x643b21,cup)
-    mesh(new T.TorusGeometry(.033,.007,6,18),white,.054,.056,0,cup)
-    cup.visible=false
-    const spot={cup};stations.push(spot)
-    target(x,y+.073,z,.227,.153,.216,()=>{
-      if(held){
-        top.material.color.copy(drink.material.color);cup.visible=true;held=null
-        say('咖啡放好了。再按 E 端起。')
-      }else if(cup.visible){
-        cup.visible=false;milk=top.material.color.getHex()===0xc1996c;serve()
-      }else say('先到厨房用黑色手冲壶冲一杯咖啡。')
-    })
-  }
-  coaster(4.876,.811,-3.278);coaster(4.10,.446,-.57);coaster(10.37,.583,.72)
-  target(3.2,1.224,-5.035,.373,.371,.324,()=>{
-    if(held||stations.some(s=>s.cup.visible)){say('还有一杯咖啡没喝完。');return}
-    if(brew){say('还在冲泡。');return}
-    brew=2.8;cold=false
-    say(milk?'在冲拿铁。':'在冲黑咖啡。下次可以先开下方的银色冷柜取牛奶。')
-  })
-  for(let i=0;i<4;i++){
-    const a=Math.PI*.25+i*Math.PI*.5,x=4.56+Math.cos(a)*.938,z=-2.99+Math.sin(a)*.938
-    target(x,.549,z,.419,.112,.419,rest([x,1.25,z],[4.56,1.004,-2.99]))
-  }
   // Batch rigid metalwork and jets within each independently moving assembly.
   for(const group of root.children.filter(o=>o.name==='panels'||o.name==='shutter'||o.name==='spray')){
     const pieces=[]
@@ -257,7 +174,6 @@ export function living(ctx,settings,change,target,rest){
     pieces.forEach(g=>g.dispose())
   }
   return {
-    get heldItem(){return held},
     update(p,dt){
       for(const tick of privacy)tick(p,dt)
       for(const lid of lids){
@@ -286,19 +202,7 @@ export function living(ctx,settings,change,target,rest){
         q.time=Math.max(0,q.time-dt);q.ring.visible=q.time>0
         if(q.time){const r=.22+.85*((q.time*2)%1);q.ring.scale.set(r,1.26*r,1)}
       }
-      shutter.scale.y=Math.max(.042,Math.min(1,shutter.scale.y+(cold?-1:1)*dt*3.5))
-      chilled.material.color.setHex(milk?0xb3edff:0x282a28)
-      front.material.color.setHex(brew?0xff6231:0x392318)
-      if(brew){
-        brew=Math.max(0,brew-dt)
-        if(!brew)serve()
-      }
-      steam.visible=brew>0
-      if(brew)steam.children.forEach((m,i)=>{
-        const t=(3-brew+i/6)%1
-        m.position.y=1.26+t*.39;m.position.x=3.2+.052*Math.sin(i+t*4)
-        m.scale.setScalar(.35+t*1.28);m.material.opacity=(1-t)*.43
-      })
+
     }
   }
 }
