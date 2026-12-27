@@ -34,7 +34,7 @@ export function createGarden(ctx,settings,carry){
      for(let i=0;i<N;i++){
        const a=p.getX(i),b=p.getY(i),d=p.getZ(i);let l=0
        for(const [x,y,z,power] of lightPools){const q=((a-x)**2+(b-y)**2+(d-z)**2);l+=power*Math.max(0,1-q/3.45)**2}
-       const ambient=b>6.50?.035:.021,boost=Math.min(.22,.11*l);at.setXYZ(i,at.getX(i)*(1+boost)+col.getX(i)*ambient,at.getY(i)*(1+boost*.74)+col.getY(i)*ambient*.88,at.getZ(i)*(1+boost*.45)+col.getZ(i)*ambient)
+       const ambient=b>6.50?.045:.021,boost=Math.min(.24,.13*l);at.setXYZ(i,at.getX(i)*(1+boost)+col.getX(i)*(ambient+.22*l),at.getY(i)*(1+boost*.74)+col.getY(i)*(ambient*.88+.13*l),at.getZ(i)*(1+boost*.45)+col.getZ(i)*(ambient+.061*l))
      }
    }
    if(independent){const m=new T.Mesh(g,surface(k));m.name=independent;root.add(m);return m}
@@ -138,6 +138,8 @@ export function createGarden(ctx,settings,carry){
  // Roof pavers are individually seamed in alternating staggered rows,
  // sitting a centimetre above existing slab. The skylight is never painted over.
  function paved(x0,x1,z0,z1){
+   // Continuous charcoal drainage mat reads through the staggered joints.
+   box((x0+x1)/2,6.541,(z0+z1)/2,x1-x0,.007,z1-z0,0x595e59,'stone')
    for(let zz=z0,j=0;zz<z1-.024;zz+=.64,j++){
      let d=Math.min(.632,z1-zz-.004)
      for(let xx=x0-(j%2)*.39;xx<x1-.018;xx+=.78){let a=Math.max(x0,xx),b=Math.min(x1,xx+.774);if(b-a<.022)continue;box((a+b)/2,6.548,zz+d/2,b-a-.003,.012,d,pick([0x8f938e,0x93958f,0x909189,0x858b84,0x999c96]),'stone')}
