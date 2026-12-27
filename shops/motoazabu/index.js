@@ -88,9 +88,9 @@ export function createShop(ctx){
   return {
     rainIsolation:0,
     get heldItem(){return life.heldItem},
-    update({player:p,inside,dt,muted}){
+    update({player:p,inside,dt,muted,resting,view}){
       door.update(p,dt)
-      garage.update(p,dt,muted)
+      garage.update(p,dt,muted,resting,view)
       life.update(p,dt)
       const next=Math.max(0,Math.min(1,width+(settings.curtains?1:-1)*dt*1.65))
       if(next!==width){width=next;model.curtainWidth(width)}

@@ -298,20 +298,33 @@ export function buildFascia(root,m,detail='near'){
   p(B,M.paint,'tailgate-lower-stamped-skin',0,.995,-2.023,1.398,.605,.077,.035,.009)
   ring(B,M.paint,'tailgate-painted-window-frame',0,1.551,-2.015,1.415,.613,.075,.045,.047,.006)
   ring(B,M.glassEdge,'heated-window-encapsulated-seal',0,1.554,-2.041,1.337,.537,.028,.031,.014,.003)
-  p(B,M.glass,'tailgate-rear-tinted-window',0,1.552,-2.055,1.311,.509,.009,.030,.002)
+  p(B,(M.glassRear||M.glass),'tailgate-rear-tinted-window',0,1.552,-2.055,1.311,.509,.009,.030,.002)
   if(middle){
     for(const y of [.844,1.195]){
       p(B,M.black,'tailgate-hinge-pin-boss',-.685,y,-2.073,.056,.084,.041,.014)
       p(B,M.paint,'rear-exposed-hinge-strap',-.641,y,-2.084,.095,.052,.013,.008,.002)
     }
     p(B,M.rubber,'tailgate-release-seal',.604,1.028,-2.069,.126,.057,.018,.017)
-    p(B,M.black,'tailgate-latch-handle',.605,1.035,-2.084,.112,.026,.024,.008)
+    // Real tailgate latch must remain a separate visible target for R4.
+    const pull=new T.Mesh(panel(.112,.026,.024,.008,.003,steps),M.black)
+    pull.name='vehicle-tailgate-handle';pull.position.set(.605,1.035,-2.084);carrier.add(pull)
     if(close){
       for(let i=0;i<7;i++)p(B,M.plastic,'rear-glass-heater-traces',0,1.353+i*.057,-2.061,1.22,.0012,.0012,.0005,.0002)
       B.add(M.black,lineXY(-.55,1.320,.14,1.359,-2.072,.011,.008),'rear-window-wiper')
       disk(B,M.plastic,'wiper-pivot',-.54,1.319,-2.072,.017,.014,14)
     }
     p(B,M.redLight,'high-mounted-stop-light',0,1.849,-2.055,.326,.027,.012,.008)
+  }
+  if(middle){
+    // Body-colour outer skin unchanged; the new interior cargo door card
+    // and inner release follow the very same tailgate hinge and spare.
+    p(B,M.leatherDark||M.black,'tailgate-inner-moulded-card',0,.982,-1.970,1.30,.535,.037,.035)
+    p(B,M.leather||M.plastic,'tailgate-inner-padded-brown-insert',0,1.105,-1.944,1.168,.192,.018,.028)
+    p(B,M.black,'tailgate-inner-grab-recess',.51,1.02,-1.928,.21,.069,.018,.014)
+    for(const x of [.43,.59])p(B,M.trimSilver||M.metal,'tailgate-inner-draw-bar-bracket',x,1.02,-1.902,.025,.045,.060,.008)
+    const innerPull=new T.Mesh(panel(.19,.035,.030,.010,.005,steps),(M.trimSilver||M.metal))
+    innerPull.name='vehicle-tailgate-inner-handle';innerPull.position.set(.51,1.02,-1.867);carrier.add(innerPull)
+    p(B,M.black,'tailgate-inner-pocket',0,.802,-1.933,.87,.09,.028,.012)
   }
   // Spare assembly: separate sidewall drum, stainless band, painted dished face,
   // retaining latch and small badge. Its plate reference remains the rear bumper.
@@ -333,5 +346,5 @@ export function buildFascia(root,m,detail='near'){
     p(B,M.black,'spare-band-latch',sx-.396,sy-.10,cz,.029,.087,.078,.009,.002)
   }
   B.flush()
-  return {tailgate,lights,headlights,tailLights}
+  return {tailgate,lights,headlights,tailLights,tailHandle:carrier.getObjectByName('vehicle-tailgate-handle')??null,tailInnerHandle:carrier.getObjectByName('vehicle-tailgate-inner-handle')??null}
 }

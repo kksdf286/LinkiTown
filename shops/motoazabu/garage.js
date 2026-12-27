@@ -87,6 +87,48 @@ function litSurface(parent,mat,color,w,h,x,y,z,rx=0,ry=0,name='garage-light-pool
   const mesh=new T.Mesh(g,mat);mesh.name=name;parent.add(mesh);return mesh
 }
 
+// Local optical spill from the R4 car lights. A projected soft patch is
+// not a global light or extra render pass; it follows actual shutter height,
+// so a fully open doorway never has a floating illumination quadrilateral.
+function createVehicleLampSpill(root,ctx){
+  const size=64,data=new Uint8Array(size*size*4)
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const u=(x+.5-size/2)/(size/2),v=(y+.5-size/2)/(size/2)
+    const a=Math.max(0,(Math.exp(-3.6*(u*u+v*v))-Math.exp(-3.6))/(1-Math.exp(-3.6)))
+    const k=(y*size+x)*4;data[k]=data[k+1]=data[k+2]=255;data[k+3]=Math.round(a*255)
+  }
+  const map=new T.DataTexture(data,size,size)
+  map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true
+  const rows=[]
+  function patch(name,color,x,y,z,w,h,rx,ry,opacity){
+    const mat=new T.MeshBasicMaterial({color,map,opacity,transparent:true,depthWrite:false,
+      blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+    const m=new T.Mesh(new T.PlaneGeometry(w,h),mat);m.name=name;m.position.set(x,y,z)
+    m.rotation.set(rx,ry,0);m.visible=false;m.renderOrder=2;root.add(m)
+    ctx.lighting?.markShadow?.(m,{cast:false,receive:false,dynamic:true});return m
+  }
+  for(const hand of [-1,1]){
+    const x=V.x+hand*.69
+    rows.push({
+      floor:patch('vehicle-front-light-floor-spill',0xc5dcff,x,G.floor+.016,1.82,1.02,1,-Math.PI/2,0,.46),
+      sh:patch('vehicle-headlight-shutter-spill',0xc2ddff,x,1.04,G.doorZ-.036,1.08,1,0,Math.PI,.39),
+      rear:patch('vehicle-rear-light-wall-spill',0xf04b45,V.x+hand*.75,.805,G.back+.017,.63,.47,0,0,.28),
+      tailFloor:patch('vehicle-rear-light-floor-spill',0xdc3c37,V.x+hand*.73,G.floor+.017,-3.65,.55,.63,-Math.PI/2,0,.15)
+    })
+  }
+  ctx.onDispose?.(()=>map.dispose())
+  return function update(enabled,progress){
+    const b=garageDoorBottom(progress),lower=Math.max(.57,b+.015),top=1.43
+    const length=.56+.32*clamp01(progress*3)
+    for(const r of rows){
+      r.floor.visible=enabled;r.floor.scale.y=length;r.floor.position.z=1.51+length/2
+      r.sh.visible=enabled&&lower<top
+      r.sh.scale.y=Math.max(.001,top-lower);r.sh.position.y=(top+Math.min(lower,top))/2
+      r.rear.visible=r.tailFloor.visible=enabled
+    }
+  }
+}
+
 export function createGarage(ctx,{onCommand=()=>{},onSettled=()=>{},makeSound=createGarageMotorSound}={}){
   const root=ctx.root,shell=new T.Group()
   shell.name='garage-r2';root.add(shell)
@@ -194,6 +236,7 @@ export function createGarage(ctx,{onCommand=()=>{},onSettled=()=>{},makeSound=cr
   batch(shell,[[G.railLeft+.025,.36,G.doorZ-.065,.053,.047,.071],[G.railRight-.025,.36,G.doorZ-.065,.053,.047,.071]],sensorMat,'two-sided-safety-beams')
   // R3 replaces only the temporary full-size calibration geometry.
   const car=createG450d(ctx,root)
+  const vehicleSpill=createVehicleLampSpill(root,ctx)
 
   // Continuous side channels and capped drum housing. A 2.448m clear
   // opening stays above the 2m vehicle and 1.70m player.
@@ -284,7 +327,7 @@ export function createGarage(ctx,{onCommand=()=>{},onSettled=()=>{},makeSound=cr
       ctx.say(closed?'车库门已关闭。':'车库门已打开。')
     }
   }
-  function update(p,dt,muted){
+  function update(p,dt,muted,resting=false,view=null){
     player=p
     const active=ground(p)
     if(!sync(progress,active)&&(desired!==1||velocity<0))backOff()
@@ -319,7 +362,8 @@ export function createGarage(ctx,{onCommand=()=>{},onSettled=()=>{},makeSound=cr
     power+=(Number(lit)-power)*(1-Math.exp(-safeDt*4.8))
     // Local light gradient and actual warm LEDs. No town lights, reflection
     // cameras or rendering loops are created.
-    car.update(power,ctx.weather?.wetness??.7)
+    car.update(power,ctx.weather?.wetness??.7,p,dt,resting,view)
+    vehicleSpill(car.headlights,progress)
     const ambient=.31+.69*power
     wallLit.color.setScalar(ambient);floorLit.color.setScalar(.35+.65*power)
     lampMat.color.setRGB(.14+1.25*power,.113+.88*power,.08+.46*power)

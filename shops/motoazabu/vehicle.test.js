@@ -79,9 +79,9 @@ test('四套轮/独立旋转轴与固定制动卡钳，轴距与落地真实',()
 })
 test('LOD 随实际视距近/中/远切换并释放近档网格，不存在远处全量绘制',()=>{
   const a=stats(near),b=stats(model.parts.mid.group),c=stats(model.parts.far.group)
-  assert.ok(a.triangles<125000&&a.calls<160)
-  assert.ok(b.triangles<a.triangles*.70)
-  assert.ok(c.triangles<b.triangles*.60&&c.calls<b.calls*.75)
+  assert.ok(a.triangles<245000&&a.calls<390) // R4 adds real seats, cards, instruments and controls
+  assert.ok(b.triangles<a.triangles*.58)
+  assert.ok(c.triangles<b.triangles*.25&&c.calls<b.calls*.40)
   const camera=new PerspectiveCamera(52,1,.05,100)
   const active=distance=>{
     camera.position.set(0,1.4,distance);camera.updateMatrixWorld(true)

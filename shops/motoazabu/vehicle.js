@@ -5,6 +5,9 @@ import * as T from 'three'
 import {buildBody} from './vehicle-body.js'
 import {buildFascia} from './vehicle-fascia.js'
 import {buildWheels} from './vehicle-wheels.js'
+import {buildCabin} from './vehicle-cabin.js'
+import {buildDashboard} from './vehicle-dashboard.js'
+import {createVehicleInteractions} from './vehicle-interactions.js'
 import {GARAGE as G,VEHICLE as V} from './garage-space.js'
 
 export const G450D=Object.freeze({
@@ -53,7 +56,7 @@ const RENDER_FRAGMENT=`
 uniform sampler2D vehicleEnvironment;
 uniform mat4 vehicleInverse;
 uniform vec4 vehicleSurface;
-uniform vec3 vehicleIllumination;
+uniform vec4 vehicleIllumination;
 varying vec3 vVehicleWorld,vVehicleWorldNormal;
 vec2 vehicleReflectionUV(vec3 d){
   d=normalize(d);
@@ -79,7 +82,7 @@ vec3 vehicleFinish(vec3 base){
   float facing=clamp(dot(n,v),0.,1.);
   float fresnel=pow(1.-facing,3.4);
   float rough=vehicleSurface.x,amount=vehicleSurface.y,materialType=vehicleSurface.z;
-  float lamp=vehicleIllumination.x,wet=vehicleIllumination.y,day=vehicleIllumination.z;
+  float lamp=vehicleIllumination.x,wet=vehicleIllumination.y,day=vehicleIllumination.z,cabin=vehicleIllumination.w;
   vec3 ambient=vec3(.38,.42,.47)+vec3(.45,.42,.38)*lamp+vec3(.16,.22,.31)*day;
   float vertical=.72+.28*(normalLocal.y*.5+.5);
   vec3 direct=vec3(0.);
@@ -97,17 +100,47 @@ vec3 vehicleFinish(vec3 base){
   vec3 env=vehicleReflect(refl,rough)*reflAmount*(.55+.45*lamp);
   vec3 color=base*ambient+env;
   if(materialType>1.5 && materialType<2.5)color=mix(base*.48,base*.66+env,1.);
-  if(materialType>2.5)color=base*(.85+.11*lamp)+env*.40;
+  if(materialType>2.5&&materialType<3.5)color=base*(.85+.11*lamp)+env*.40;
+  if(materialType>3.5){
+    vec3 roofDelta=vec3(0.,1.83,-.35)-pos;
+    float nd=max(dot(normalLocal,normalize(roofDelta)),0.);
+    float fill=(.11+.58*nd)/(1.+dot(roofDelta,roofDelta)*.65);
+    // Keep the dark footwells and underside of bolsters shaded even with
+    // the dome lamp on; the three exterior reflection strips must not
+    // wash brown leather or satin trim out into unlit white.
+    float upward=clamp(normalLocal.y*.5+.5,0.,1.);
+    float enclosure=clamp((pos.y-.62)/.65,.18,1.);
+    vec3 inside=vec3(.34,.36,.38)+vec3(.28,.24,.20)*lamp*enclosure+
+      vec3(1.,.71,.46)*fill*cabin*1.16+
+      vec3(.11,.081,.050)*cabin;
+    inside*=.66+.34*upward;
+    float diffuseDetail=1.;
+    float fine=1.-smoothstep(.22,1.2,length(fwidth(pos*108.)));
+    if(materialType<4.5) {
+      // Shallow, irregular embossed hide, procedurally authored in car space.
+      float pore=sin(dot(pos,vec3(378.,137.,247.))+sin(pos.z*231.)*1.9);
+      float creases=sin(dot(pos,vec3(173.,319.,83.))+sin(pos.x*113.)*2.1);
+      diffuseDetail+=fine*(pore*.036+creases*.024);
+    } else if(materialType>5.5 && materialType<6.5) {
+      // Long satin walnut grain, not a colored plastic rectangle.
+      float grain=sin(pos.z*51.+3.*sin(pos.x*13.)+1.7*sin(pos.y*43.));
+      diffuseDetail+=grain*.055+sin(pos.z*109.+sin(pos.x*11.)*6.)*.026;
+    } else if(materialType>6.5 && materialType<7.5) {
+      diffuseDetail+=fine*.065*sin(pos.x*281.)*sin(pos.z*367.+pos.y*327.);
+    }
+    color=base*inside*diffuseDetail+env*(materialType>4.5&&materialType<5.5?.32:.30);
+  }
   return color;
 }`
 // All parts use a real view-dependent map, even on town's legacy basic
 // lighting path. Only public weather/daylight and local garage occupancy
 // feed its shading uniforms; transparent layers never write depth.
 export function makeVehicleMaterials(ctx,root){
-  const environment=makeVehicleEnvironment(),inv=new T.Matrix4(),illumination=new T.Vector3(1,.7,0)
+  const environment=makeVehicleEnvironment(),inv=new T.Matrix4(),illumination=new T.Vector4(1,.7,0,.45)
   const mats={},specs={
     paint:[0x1b1e21,.125,.59,0,1,'lacquer'], // obsidian black metallic
-    glass:[0x18262e,.135,.48,2,.88,null],
+    glass:[0x26343d,.14,.40,2,.34,null],
+    glassRear:[0x192630,.13,.42,2,.46,null],
     glassEdge:[0x1a1c20,.66,.09,0,1,'paint'],
     rubber:[0x242526,.92,.025,0,1,'paint'],
     black:[0x16191b,.65,.067,0,1,'paint'],
@@ -126,11 +159,24 @@ export function makeVehicleMaterials(ctx,root){
     white:[0xe0e0d8,.55,.11,3,1,null],
     coolLight:[0xd8ecff,.10,.36,3,1,null],
     redLight:[0xa5232b,.18,.31,3,1,null],
-    amberLight:[0xe39c32,.20,.29,3,1,null]
+    amberLight:[0xe39c32,.20,.29,3,1,null],
+    exteriorWhite:[0x56636f,.10,.36,3,1,null],
+    exteriorRed:[0x4c1418,.18,.31,3,1,null],
+    leather:[0x755039,.76,.036,4,1,'leather'],
+    leatherDark:[0x28282a,.79,.045,4,1,'leather'],
+    stitch:[0xa08774,.87,.018,8,1,null],
+    trimSilver:[0x95999a,.45,.38,5,1,'metal'],
+    carpet:[0x252626,.95,.015,7,1,'fabric'],
+    headliner:[0x373635,.90,.025,7,1,'fabric'],
+    seatbelt:[0x343434,.86,.024,7,1,'fabric'],
+    woodDark:[0x6a4832,.58,.08,6,1,'wood'],
+    ambient:[0x573522,.18,.17,3,1,null],
+    screen:[0x63b9f4,.17,.28,3,1,null],
+    screenDim:[0x245776,.19,.23,3,1,null]
   }
   for(const [key,[color,rough,amount,type,opacity,finish]] of Object.entries(specs)){
     const m=new T.MeshBasicMaterial({color,opacity,transparent:opacity<1,depthWrite:opacity===1,
-      side:(key==='glass'||key==='lensClear')?T.DoubleSide:T.FrontSide})
+      side:(key==='glass'||key==='glassRear'||key==='lensClear')?T.DoubleSide:T.FrontSide})
     m.name='G450d '+key;m.userData.vehicleSurface={roughness:rough,reflectivity:amount,materialType:type}
     if(m.transparent)m.forceSinglePass=true
     // Do not stack the town finishBaked GLSL patch on top of this custom
@@ -161,10 +207,10 @@ export function makeVehicleMaterials(ctx,root){
         outgoingLight=vehicleFinish(outgoingLight);
         #include <opaque_fragment>`)
     }
-    m.customProgramCacheKey=()=>baseCache+'-g450d-original-reflection-v3'
+    m.customProgramCacheKey=()=>baseCache+'-g450d-original-reflection-interior-r4'
     mats[key]=m
   }
-  const update=(power,wet,day=ctx?.weather?.daylight??ctx?.lighting?.daylight??0)=>illumination.set(clamp(power),clamp(wet),clamp(day))
+  const update=(power,wet,day=ctx?.weather?.daylight??ctx?.lighting?.daylight??0,cabin=.45)=>illumination.set(clamp(power),clamp(wet),clamp(day),clamp(cabin))
   ctx?.onDispose?.(()=>environment.dispose())
   return {mats,environment,update}
 }
@@ -203,7 +249,7 @@ export function buildVehicleVisual({ctx=null,parent=null,position=[0,0,0],only=n
   for(const [detail,distance] of [['near',G450D.near],['mid',G450D.mid],['far',G450D.far]]){
     if(only&&detail!==only)continue
     const group=new T.Group();group.name='g450d-'+detail
-    parts[detail]={group,body:buildBody(group,mats,detail),fascia:buildFascia(group,mats,detail),wheels:buildWheels(group,mats,detail)}
+    parts[detail]={group,body:buildBody(group,mats,detail),fascia:buildFascia(group,{...mats,coolLight:mats.exteriorWhite,redLight:mats.exteriorRed},detail),wheels:buildWheels(group,mats,detail),dashboard:buildDashboard(group,mats,detail),cabin:buildCabin(group,mats,detail)}
     group.userData.detail=detail;group.visible=only?true:detail==='near'
     lod.addLevel(group,only?0:distance,.12)
     // Each independent level and R4 movable part is excluded from a static
@@ -212,20 +258,21 @@ export function buildVehicleVisual({ctx=null,parent=null,position=[0,0,0],only=n
   }
   if(shadows)contactShadows(root,ctx)
   root.userData.vehicleModel='Mercedes-Benz G 450 d · Obsidian Black'
-  root.userData.r4DriverAnchor=[-.46,1.19,.49]
-  root.userData.r4PassengerAnchor=[.46,1.19,.49]
+  root.userData.r4DriverAnchor=parts.near?.cabin?.anchors?.driver?.eye??[-.43,1.44,.28]
+  root.userData.r4PassengerAnchor=parts.near?.cabin?.anchors?.frontPassenger?.eye??[.43,1.44,.28]
   return {root,lod,parts,materials:mats,environment,update}
 }
 
 export function createG450d(ctx,parent){
   const vehicle=buildVehicleVisual({ctx,parent,position:[V.x,G.floor,V.z]})
-  // R2 conservatively measured envelope is unchanged and includes the
-  // actual external mirrors/spare. R4 may split registered static colliders,
-  // but keeping this solid now prevents crossing through a closed vehicle.
-  ctx.cuboid(V.x,G.floor+V.height/2,V.z,V.bodyWidth,V.height,V.length)
-  const mirrorW=(V.mirrorWidth-V.bodyWidth)/2
-  for(const s of [-1,1]){
-    ctx.cuboid(V.x+s*(V.bodyWidth/2+mirrorW/2),G.floor+V.mirrorY,V.mirrorZ,mirrorW,.15,V.mirrorDepth)
+  const interactions=createVehicleInteractions(ctx,vehicle)
+  return {...vehicle,interactions,
+    update(power,wet,player,dt,resting,view){
+      interactions.update({player,dt,resting,view})
+      vehicle.update(power,wet,ctx.weather?.daylight??ctx.lighting?.daylight??0,interactions.cabinLights?1:.10)
+    },
+    get headlights(){return interactions.headlights},
+    get cabinLights(){return interactions.cabinLights},
+    get seated(){return interactions.seated}
   }
-  return vehicle
 }

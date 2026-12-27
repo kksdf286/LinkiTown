@@ -1,4 +1,4 @@
-// R3 · original G 450 d exterior coachwork, in car-local metres: +Z is forward.
+// R3/R4 · original G 450 d coachwork and moving interior door cards. +Z is forward.
 // Panel skins have real wheel openings and shaped, punched window apertures.
 // Door and mirror groups retain their own axes; the car is not a scaled box.
 import * as T from 'three'
@@ -94,9 +94,9 @@ function caseCap(s){
 
 // Uses a per-physical-part/per-material batch, not one draw per screw, seal or trim.
 export function buildBody(root,m,detail='near'){
-  if(!m.brushed)m={...m,brushed:m.metal}
+  m={...m,brushed:m.brushed||m.metal,leather:m.leather||m.plastic,leatherDark:m.leatherDark||m.black,stitch:m.stitch||m.brushed||m.metal,trimSilver:m.trimSilver||m.metal,carpet:m.carpet||m.interior,headliner:m.headliner||m.interior,ambient:m.ambient||m.metal,woodDark:m.woodDark||m.leather||m.plastic,glassRear:m.glassRear||m.glass}
   const near=detail==='near',far=detail==='far',mid=!far,quality=near?3:1
-  const bins=new Map(),doors={},mirrors={}
+  const bins=new Map(),doors={},mirrors={},handles={}
   const blk=(x,y,z,w,h,d,r=0)=>box(x,y,z,w,h,d,far?0:r)
   function part(parent,name,pivot=[0,0,0],parentPivot=[0,0,0]){
     const g=new T.Group();g.name=name
@@ -109,11 +109,128 @@ export function buildBody(root,m,detail='near'){
     if(g.index){const x=g.toNonIndexed();g.dispose();g=x}
     g.clearGroups();g.translate(-o[0],-o[1],-o[2]);if(!mats.has(k))mats.set(k,[]);mats.get(k).push(g)
   }
+  // Interactions target the actual visible pull/lever, not a transparent proxy.
+  function realHandle(obj,name,k,g){
+    const {o}=bins.get(obj)
+    g.translate(-o[0],-o[1],-o[2]);const mesh=new T.Mesh(g,m[k]);mesh.name=name;obj.add(mesh);return mesh
+  }
+  function glazing(poly,round=0){
+    const g=new T.ShapeGeometry(outline(poly,round),quality),flat=g.toNonIndexed();g.dispose();return flat
+  }
+  function sideGlass(obj,k,s,x,slope,poly,round){
+    // One optical surface: two extruded transparent caps would darken the cabin twice.
+    add(obj,k,skin(glazing(poly,round),s,x,slope))
+  }
   function shell(obj,k,s,outer,glassSlope,zys,holes=[],d=.027,bevel=.003,round=.025){
-    if(far){
+    if(far&&!obj.name.startsWith('door-')){
       const sh=outline(zys,Math.min(.018,round));for(const h of holes)sh.holes.push(outline(h,Math.min(.018,round),T.Path))
       const g=new T.ShapeGeometry(sh,1);const flat=g.toNonIndexed();g.dispose();add(obj,k,skin(flat,s,outer,glassSlope))
     }else add(obj,k,skin(pressed(zys,holes,d,bevel,round,quality),s,outer-d,glassSlope))
+  }
+  // Door card uses an arch-aware structural panel and padded leather under the
+  // window. The forward metallic switch group, vertical release lever and rail
+  // follow the real R3 door pivot, including when the outside pull opens it.
+  function doorCard(door,s,za,zb,axle,hand){
+    const key=axle+'-'+hand,front=axle==='front',z=u=>mix(za,zb,u)
+    const yBottom=z0=>Math.max(.545,heightAt(z0)+.037)
+    const inset=(k,x,poly,d=.021,r=.016)=>shell(door,k,s,x+d,0,poly,[],d,.002,r)
+    const b=(k,x,y,z0,w,h,d,r=0)=>add(door,k,blk(s*x,y,z0,w,h,d,r))
+    const rail=(k,x1,y1,z1,x2,y2,z2,r=.002,n=5)=>add(door,k,rod([s*x1,y1,z1],[s*x2,y2,z2],r,n))
+    const disk=(k,x,y,z0,r,d,seg=20)=>add(door,k,new T.CylinderGeometry(r,r,d,seg,1).rotateZ(Math.PI/2).translate(s*x,y,z0))
+    const bz=[z(.020),z(.12),z(.25),z(.50),z(.75),z(.88),z(.980)]
+    const card=[...bz.map(z0=>[z0,yBottom(z0)]),[z(.975),1.230],[z(.925),1.251],[z(.075),1.251],[z(.025),1.218]]
+    inset('leatherDark',.782,card,.039,.032)
+    // Compression seal follows the closing perimeter and the real steel edge.
+    if(near)for(let i=0;i<card.length;i++){
+      const a=card[i],c=card[(i+1)%card.length]
+      rail('rubber',.818,a[1],a[0],.818,c[1],c[0],.005,5)
+    }
+    // Upper cap: tapered molded Nappa shoulder with no hard wall in the glass aperture.
+    const cap=[[z(.035),1.210],[z(.970),1.210],[z(.982),1.245],[z(.949),1.276],[z(.058),1.276],[z(.025),1.249]]
+    inset('leatherDark',.754,cap,.085,.016)
+    if(near)rail('stitch',.751,1.218,z(.064),.751,1.218,z(.940),.0011,4)
+    // Smooth Nut Brown 214 leather insert, stitched double perimeter.
+    const q0=z(.088),q1=z(front?.600:.640),ql=1.034,qh=1.202
+    const insert=[[q0+.020,ql],[q1-.018,ql],[q1,ql+.026],[q1-.005,qh-.015],[q1-.037,qh],[q0+.018,qh],[q0,qh-.030],[q0,ql+.028]]
+    inset('leather',.756,insert,.038,.023)
+    if(near){
+      // 214 has smooth leather, unlike the optional diamond quilt. Double
+      // dark needle lines follow a shallow pressed-in seam along its bottom.
+      rail('leatherDark',.752,ql+.011,q0+.028,.752,ql+.011,q1-.037,.0010,4)
+      rail('leatherDark',.752,ql+.018,q0+.028,.752,ql+.018,q1-.037,.0010,4)
+    }
+    // Horizontal walnut trim within the rounded aluminium armrest bezel.
+    // The central recess acts as the hand grip; the leading section houses
+    // the speaker grille and the rear holds the continuous open-pore walnut.
+    const ledge=[[z(.080),.918],[z(.950),.918],[z(.956),.970],[z(.908),1.022],[z(.091),1.022],[z(.048),.980]]
+    inset('leatherDark',.737,ledge,.075,.026)
+    const frame=[[z(.086),.925],[z(.954),.925],[z(.959),.970],[z(.927),1.022],[z(.066),1.022],[z(.056),.989]]
+    inset('trimSilver',.720,frame,.026,.014)
+    const wooden=[[z(.092),.934],[z(.563),.934],[z(.563),1.012],[z(.084),1.012],[z(.071),.985]]
+    inset('woodDark',.714,wooden,.010,.009)
+    if(near){
+      rail('ambient',.718,.920,z(.09),.718,.920,z(.915),.0014,4)
+      // Faint wood seams, deliberately not broad contrasting stripes.
+      for(let i=0;i<4;i++)rail('leatherDark',.713,.947+i*.015,z(.102),.713,.948+i*.015,z(.553),.00065,4)
+    }
+    const gripZ=z(.667)
+    b('trimSilver',.711,.973,gripZ,.025,.081,.155,.010)
+    b('black',.696,.973,gripZ,.013,.057,.103,.009)
+    b('interior',.687,.961,gripZ,.009,.016,.076,.004)
+    // Slim vertical chrome door-release lever within the padded inset.
+    // The visible mesh (inner + outer names) is the actual interaction target.
+    const latchZ=z(front?.635:.672),latchY=1.125
+    b('black',.758,latchY,latchZ,.026,.113,.070,.013)
+    b('trimSilver',.741,latchY,latchZ,.022,.109,.047,.013)
+    b('black',.728,latchY,latchZ,.010,.079,.025,.009)
+    const lever=blk(s*.718,latchY+.003,latchZ,.030,.082,.021,.009)
+    const handle=realHandle(door,'vehicle-inner-handle-'+key,'trimSilver',lever)
+    handles[key].inside=handle
+    // Door latch plate and retaining pawl on the free (rearward) edge.
+    b('trimSilver',.830,.790,z(.013),.050,.079,.016,.003)
+    b('black',.829,.796,z(.005),.022,.025,.010,.003)
+    // Seat-shaped rocker controls + memory keys on the front black panel.
+    const c=z(front?.806:.827)
+    if(front){
+      b('black',.754,1.144,c,.024,.133,.164,.021)
+      b('trimSilver',.737,1.100,c-.012,.021,.023,.091,.010)
+      const back=blk(s*.735,1.136,c+.019,.019,.071,.024,.008)
+      back.translate(0,-1.136,-(c+.019)).rotateX(-.22).translate(0,1.136,c+.019)
+      add(door,'trimSilver',back)
+      b('trimSilver',.735,1.178,c+.029,.019,.021,.029,.006)
+      if(near)for(let t=0;t<4;t++)b('trimSilver',.737,1.206,c-.053+t*.036,.012,.010,.021,.003)
+    }else{
+      b('black',.754,1.146,c,.024,.044,.130,.010)
+      for(let t=0;t<3;t++)b('trimSilver',.739,1.146,c-.038+t*.036,.018,.018,.022,.004)
+    }
+    // Window-lifter and mirror switches sit on the black upper sill as in 214.
+    const switchZ=z(front?.855:.826)
+    b('black',.794,1.275,switchZ,.073,.007,front?.151:.104,.008)
+    for(let t=0;t<(front?4:2);t++){
+      const row=t%2,cl=Math.floor(t/2)
+      b('trimSilver',.779+cl*.027,1.280,switchZ+(row-.5)*.042,.020,.008,.029,.003)
+      if(near)b('black',.779+cl*.027,1.285,switchZ+(row-.5)*.042,.011,.0018,.015,.001)
+    }
+    if(front){
+      disk('trimSilver',.794,1.263,z(.969),.008,.007,near?14:8)
+      b('metal',.800,1.282,z(.966),.008,.030,.008,.002)
+    }
+    // Burmester-like rectangular microperforated grille in the leading end
+    // of the horizontal trim. Recessed perforations are black material.
+    const spZ=z(.868),spY=.972
+    b('black',.714,spY,spZ,.013,.082,.145,.009)
+    b('trimSilver',.706,spY,spZ,.009,.072,.132,.009)
+    if(near)for(let row=-4;row<=4;row++)for(let col=-7;col<=7;col++){
+      const dz=.0077*col+(row%2)*.0038,dy=.0076*row
+      if(Math.abs(dz)>.057||Math.hypot(dz/.065,dy/.033)>1.27)continue
+      add(door,'black',new T.CircleGeometry(.00175,6).rotateY(-s*Math.PI/2).translate(s*.700,spY+dy,spZ+dz))
+    }
+    // Actual open pocket: dark backing, recessed bottom and a raised front lip.
+    const p0=z(front?.145:.35),p1=z(.855)
+    const low=Math.max(.602,heightAt(p0)+.064),high=low+.102
+    inset('black',.766,[[p0,low],[p1,low],[p1,high+.051],[p0,high+.039]],.015,.017)
+    inset('leatherDark',.724,[[p0,low-.008],[p1,low-.008],[p1,high],[p1-.025,high+.015],[p0+.022,high+.015],[p0,high-.010]],.045,.020)
+    if(near)rail('stitch',.721,high+.009,p0+.029,.721,high+.009,p1-.030,.0014,4)
   }
   const coach=part(root,'coachwork-shell')
   // Rounded, crowned roof with separate rain gutters rather than an extruded cube.
@@ -145,8 +262,10 @@ export function buildBody(root,m,detail='near'){
   const screenGlass=reduce(screenHole,.013)
   add(coach,'paint',wind(pressed(screenOutside,[screenHole],.032,.002,.040,quality),windZ-.018,rake))
   add(coach,'rubber',wind(pressed(screenHole,[screenGlass],.012,.001,.033,quality),windZ+.003,rake))
-  add(coach,'glass',wind(pressed(screenGlass,[],.006,.001,.029,quality),windZ+.002,rake))
-  add(coach,'interior',wind(pressed(screenGlass,[],.005,0,.029,1),windZ-.065,rake))
+  if(far){
+    add(coach,'glass',wind(pressed(screenGlass,[],.006,.001,.029,quality),windZ+.002,rake))
+    add(coach,'interior',wind(pressed(screenGlass,[],.005,0,.029,1),windZ-.065,rake))
+  }else add(coach,'glass',wind(glazing(screenGlass,.029),windZ+.008,rake))
   if(mid)for(const offset of [-.365,.325]){
     const foot=[offset,1.299,1.111],elbow=[offset+.105,1.346,1.090],tip=[offset+.39,1.393,1.070]
     add(coach,'plastic',rod(foot,elbow,.010,6));add(coach,'black',rod(elbow,tip,.009,6))
@@ -187,7 +306,7 @@ export function buildBody(root,m,detail='near'){
 
     for(const [name,za,zb] of [['front',.051,1.006],['rear',-.907,.040]]){
       const hinge=name==='front'?.99:.04,pivot=[side*.862,.737,hinge]
-      const door=part(root,'door-'+name+'-'+hand,pivot);doors[name+'-'+hand]=door
+      const key=name+'-'+hand,door=part(root,'door-'+key,pivot);doors[key]=door;handles[key]={outside:null,inside:null}
       door.userData.hingeAxis=[0,1,0];door.userData.openingSign=-side
       shell(door,'paint',side,XSIDE,0,aboveArch(za,zb,YBELT-.004),[],.048,.003,.026)
       if(mid)add(door,'paint',stampedSide(side,za+.008,zb-.008,near))
@@ -197,8 +316,11 @@ export function buildBody(root,m,detail='near'){
       const pane=reduce(hole,near?.014:.010)
       shell(door,'paint',side,XSIDE,glassTaper,outer,[hole],.040,.003,.039)
       shell(door,'rubber',side,XSIDE-.002,glassTaper,hole,[pane],.011,.001,.032)
-      shell(door,'glass',side,XSIDE-.010,glassTaper,pane,[],.007,.001,.030)
-      shell(door,'interior',side,XSIDE-.038,glassTaper,pane,[],.003,0,.030)
+      const glassKey=name==='rear'?'glassRear':'glass'
+      if(far){
+        shell(door,glassKey,side,XSIDE-.010,glassTaper,pane,[],.007,.001,.030)
+        shell(door,'interior',side,XSIDE-.038,glassTaper,pane,[],.003,0,.030)
+      }else sideGlass(door,glassKey,side,XSIDE-.010,glassTaper,pane,.030)
       // Horizontal protective belt is relieved around the mechanical pull handle, as on the G.
       const hZ=za+.150,waist=1.087,gap=.110
       for(const [a,b] of [[za+.018,hZ-gap],[hZ+gap,zb-.035]])if(b>a+.035){
@@ -207,7 +329,7 @@ export function buildBody(root,m,detail='near'){
       }
       if(mid){
         for(const z of [hZ-.065,hZ+.065])add(door,'black',blk(side*.891,waist,z,.046,.035,.028,.009))
-        add(door,'plastic',blk(side*.914,waist,hZ,.027,.038,.163,.012))
+        handles[key].outside=realHandle(door,'vehicle-handle-'+key,'plastic',blk(side*.914,waist,hZ,.027,.038,.163,.012))
         // Concealed silver button and exposed body-colour hinge leaves with a real barrel.
         if(near){
           add(door,'brushed',blk(side*.9245,waist+.007,hZ-.007,.003,.006,.087,.001))
@@ -222,6 +344,8 @@ export function buildBody(root,m,detail='near'){
           if(near)for(const v of [-.014,.014])add(door,'plastic',rod([side*.895,y+v,z-.027],[side*.898,y+v,z-.027],.0044,6))
         }
       }
+      if(mid)doorCard(door,side,za,zb,name,hand)
+      else shell(door,'interior',side,.819,0,aboveArch(za+.014,zb-.014,1.229),[],.023,0,.011)
       if(name==='front'){
         const mp=[side*.875,1.440,1.026],mirror=part(door,'mirror-'+hand,mp,pivot);mirrors[hand]=mirror
         mirror.userData.hingeAxis=[0,1,0]
@@ -239,8 +363,16 @@ export function buildBody(root,m,detail='near'){
     const cargoHole=[[-1.934,1.302],[-.964,1.302],[-.967,1.843],[-1.925,1.843]],cargoPane=reduce(cargoHole,.014)
     shell(coach,'paint',side,XSIDE,glassTaper,cargoOuter,[cargoHole],.049,.004,.048)
     shell(coach,'rubber',side,XSIDE-.002,glassTaper,cargoHole,[cargoPane],.012,.001,.039)
-    shell(coach,'glass',side,XSIDE-.008,glassTaper,cargoPane,[],.006,.001,.039)
-    shell(coach,'interior',side,XSIDE-.043,glassTaper,cargoPane,[],.006,0,.035)
+    if(far){
+      shell(coach,'glassRear',side,XSIDE-.008,glassTaper,cargoPane,[],.006,.001,.039)
+      shell(coach,'interior',side,XSIDE-.043,glassTaper,cargoPane,[],.006,0,.035)
+    }else{
+      sideGlass(coach,'glassRear',side,XSIDE-.008,glassTaper,cargoPane,.039)
+      // Rear quarter lining projects inward from the unchanged exterior stamping.
+      const rear=[[-1.973,.595],[-1.610,.893],[-1.112,.894],[-.942,1.075],[-.942,1.233],[-1.973,1.233]]
+      shell(coach,'leatherDark',side,.813,0,rear,[],.063,.003,.025)
+      shell(coach,'carpet',side,.771,0,[[-1.944,.635],[-1.585,.909],[-1.139,.909],[-.970,1.082],[-.970,1.165],[-1.944,1.165]],[],.023,.002,.022)
+    }
     for(const [za,zb] of [[-1.999,-.928],[1.035,2.261]]){
       add(coach,'plastic',blk(side*.882,1.087,(za+zb)/2,.025,.041,zb-za,.006))
       if(mid)add(coach,'metal',blk(side*.895,1.099,(za+zb)/2,.004,.005,zb-za-.018,.001))
@@ -249,20 +381,35 @@ export function buildBody(root,m,detail='near'){
     add(coach,'black',rod([side*.824,1.918,-1.985],[side*.819,1.917,.814],far?.012:.015,far?4:6))
     if(near)add(coach,'metal',rod([side*.833,1.919,-1.971],[side*.828,1.919,.800],.003,4))
     add(coach,'plastic',blk(side*.849,.492,.096,.050,.046,1.88,.009))
+    if(mid)for(const [a,b] of [[-.685,.005],[.075,.971]]){
+      const dz=b-a,z=(a+b)/2
+      // Flush sill transitions; metal scuff plate in the black rocker seam.
+      add(coach,'rubber',blk(side*.801,.548,z,.149,.034,dz,.009))
+      add(coach,'trimSilver',blk(side*.800,.570,z,.091,.009,dz-.058,.003))
+      if(near){
+        add(coach,'black',blk(side*.798,.575,z,.047,.0018,dz-.118))
+        add(coach,'trimSilver',blk(side*.799,.5761,z,.032,.0019,.095,.001))
+        for(let i=0;i<7;i++)add(coach,'brushed',blk(side*.800,.5761,z+.081+i*.021,.037,.0018,.009,.0007))
+      }
+    }
   }
   // A thin underfloor closes the light leaks below the waist; vehicle-wheels owns the visible ladder chassis.
   add(coach,'interior',blk(0,.492,.010,1.38,.041,3.66,.014))
-  // At street scale only a closed outline is read: draw a single batch per material,
-  // not four sets of invisible hinges. R4 can force the articulated near/mid level while opening.
-  if(far){
-    const dst=bins.get(coach).mats
-    for(const [obj,{o,mats}] of bins)if(obj!==coach){for(const [key,gs] of mats){
-      if(!dst.has(key))dst.set(key,[]);for(const g of gs)dst.get(key).push(g.translate(...o))
-    }mats.clear();obj.userData.closedFarProxy=true}
+  // At street scale keep four simple physical door groups. The closed/far
+  // silhouette uses the same hinges; integrated animation sets all LODs.
+  // Merge folded mirror geometry into its own door batch without freezing it
+  // to the fixed coachwork. Fixed body panels are already material-batched.
+  if(far)for(const [obj,{o,mats}] of bins)if(obj.name.startsWith('mirror-')){
+    const target=bins.get(obj.parent),d=target.o
+    for(const [key,gs] of mats){
+      if(!target.mats.has(key))target.mats.set(key,[])
+      for(const g of gs)target.mats.get(key).push(g.translate(o[0]-d[0],o[1]-d[1],o[2]-d[2]))
+    }
+    mats.clear()
   }
   for(const [obj,{mats}] of bins)for(const [key,gs] of mats){
     const geo=mergeGeometries(gs,false);for(const g of gs)g.dispose()
     const mesh=new T.Mesh(geo,m[key]);mesh.name=obj.name+'-'+key;obj.add(mesh)
   }
-  return {coach,doors,mirrors}
+  return {coach,doors,mirrors,handles}
 }
