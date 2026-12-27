@@ -2,10 +2,11 @@ import {living} from './life.js'
 import {house} from './house.js'
 import {contacts} from './night.js'
 import {createCourtyardDoor} from './courtyard-door.js'
+import {createGarage} from './garage.js'
 
 // All coordinates are local to hill-n2. The town owns transforms, movement and audio.
 export function createShop(ctx){
-  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false}
+  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false,garageClosed:true}
   const changed=new Set()
   let warned=false
   function fail(){
@@ -63,6 +64,10 @@ export function createShop(ctx){
     onCommand:()=>changed.add('closed'),
     onSettled:closed=>change('closed',closed)
   })
+  const garage=createGarage(ctx,{
+    onCommand:()=>changed.add('garageClosed'),
+    onSettled:closed=>change('garageClosed',closed)
+  })
   const life=living(ctx,settings,change,target,rest)
   let width=0
 
@@ -73,6 +78,7 @@ export function createShop(ctx){
       if(!changed.has(key)&&typeof data[key]==='boolean')settings[key]=data[key]
     }
     if(!changed.has('closed'))door.restore(settings.closed)
+    if(!changed.has('garageClosed'))garage.restore(settings.garageClosed)
     applyLamp()
     width=Number(settings.curtains)
     model.curtainWidth(width)
@@ -82,8 +88,9 @@ export function createShop(ctx){
   return {
     rainIsolation:0,
     get heldItem(){return life.heldItem},
-    update({player:p,inside,dt}){
+    update({player:p,inside,dt,muted}){
       door.update(p,dt)
+      garage.update(p,dt,muted)
       life.update(p,dt)
       const next=Math.max(0,Math.min(1,width+(settings.curtains?1:-1)*dt*1.65))
       if(next!==width){width=next;model.curtainWidth(width)}
@@ -98,7 +105,8 @@ export function createShop(ctx){
         const t=Math.max(0,Math.min(1,(p.x-7.10)/.39))
         isolation=room*(1-t*t*(3-2*t))
       }
-      this.rainIsolation=outside ? 0 : isolation
+      const garageIsolation=garage.isolation(p)
+      this.rainIsolation=garageIsolation!==null&&inside?garageIsolation:outside ? 0 : isolation
       if(!inside){greeted=false;return}
       if(!greeted&&Math.abs(p.x)<1&&p.z<.85&&p.z>-.7&&p.y<1){
         ctx.say('右边是客厅。按 E 拉窗帘、用手冲壶，或转动卫浴门旁的铜锁。')

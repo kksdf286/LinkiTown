@@ -283,14 +283,17 @@ export function house(ctx,settings) {
 
   level(1)
 
-  // One compact car on the west edge. East facade opens entirely to the garden.
+  // R2 garage shell, shutter, calibration volume and concrete floor are
+  // independent of the original residential structure (garage.js).
   rect(-5.6,-5.6,7.4,1,0,.06,floor)
   rear(.06,3.12)
-  rect(-5.6,-5.46,-5.46,1,.06,3.12)
-  rect(-5.46,-3.46,-2.51,-3.32,.06,3.12)
-  rect(-2.51,-4.04,-2.37,1,.06,3.12)
-  rect(-5.46,.86,-2.51,1,2.43,3.12)
-  rect(-2.37,.86,-1,1,.06,3.12)
+  rect(-5.6,-5.46,-5.46,-4.12,.06,3.12)
+  // Keep the guest WC's west wall, jog the front half within old shoe-bench
+  // space, remove the redundant first back wall and obsolete front lintel.
+  for(let i=0;i<2;i++)rnd()
+  rect(-2.51,-4.04,-2.37,-1.82,.06,3.12)
+  for(let i=0;i<2;i++)rnd()
+  rect(-1.80,.86,-1,1,.06,3.12)
   rect(-1,.86,1,1,2.62,3.12)
   rect(1,.86,1.83,1,.06,3.12)
   rect(1.83,.86,7.4,1,.06,.53)
@@ -304,36 +307,10 @@ export function house(ctx,settings) {
     curtain(a,e,.772,.504,2.8)
   }
   layer=roomLayer
-  for(let i=0;i<6;i++)b(-5.08+i*.43,2.756,1.01,.154,.154,.024,dark)
-  for(let j=0;j<9;j++)b(-5.32+j*.328,.068,-1.16,.32,.014,4.32,stone)
-  hit(-3.985,.824,-1.16,1.68,1.41,3.62)
-  // Compact urban car, 3.62 m. Shape generated from transverse sections.
-  {
-    const x=-3.985,z=-1.16,white=0xe9e5d8,tire=0x242323,smoke=0x20333b
-    round(x,.57,z,1.66,.637,3.62,.174,white,'paint',0,0,0,4)
-    round(x,.928,z-.233,1.559,.498,2.704,.201,white,'paint')
-    round(x,1.191,z-.206,1.525,.704,2.439,.219,smoke,'window',0,0,0,4)
-    round(x,1.51,z-.223,1.49,.122,2.22,.095,white,'paint')
-    round(x,1.163,z+.952,1.365,.574,.083,.035,smoke,'window',0,-.334)
-    round(x,.854,z+1.36,1.527,.121,.803,.076,white,'paint')
-    round(x,.536,z+1.815,.723,.216,.055,.03,tire,'iron')
-    round(x,.465,z+1.855,.333,.157,.024,.01,0xeedda9,'ceramic')
-    for(let i of [-1,1]){
-      for(let j of [-1,1]){
-        let a=x+i*.763,d=z+j*1.16
-        shape(new T.CylinderGeometry(.303,.303,.19,36).rotateZ(Math.PI/2),a,.369,d,tire,0,'iron')
-        shape(new T.CylinderGeometry(.198,.198,.198,32).rotateZ(Math.PI/2),a,.369,d,steel,0,'metal')
-        for(let k=0;k<7;k++)shape(new T.CylinderGeometry(.037,.037,.207,8).rotateZ(Math.PI/2),a,.369+.132*Math.sin(k*.8976),d+.132*Math.cos(k*.8976),slate)
-      }
-      for(let d of [-1.15,-.16,.99])b(x+i*.762,1.194,z+d,.043,.56,.05,white)
-      round(x+.603*i,.683,z+1.782,.289,.155,.089,.036,steel,'metal')
-      round(x+.603*i,.693,z+1.828,.247,.102,.016,.032,0xa1b5c6,'window')
-      b(x+.611*i,.643,z+1.841,.215,.013,.013,cream)
-      round(x+.867*i,1.059,z+.874,.256,.105,.14,.049,white,'paint')
-      for(let d of [-.94,.11])b(x+.827*i,.808,z+d,.025,.035,.169,steel)
-      for(let d of [1,1.144])b(x+i*.592,.705,z-1.79,.196,.201,.044,0xaa2121)
-    }
-  }
+  // 15 obsolete garage fittings/floor strips and 66 old car pieces:
+  // keep their 162 UV random draws to preserve the original decoration
+  // sequence outside the rebuilt garage. R3 now has a measured envelope.
+  for(let i=0;i<162;i++)rnd()
 
   for(let s of [-1,1]){
     b(s*1.085,1.36,1.056,.17,2.6,.16,trim)
@@ -352,9 +329,9 @@ export function house(ctx,settings) {
   rect(-.81,-4.02,-.70,-3.59,.06,3.12,trim)
   rect(-.81,-2.59,-.70,-1.94,.06,3.12,trim)
   wetRooms({T,b,round,cyl,beam,shape,tube,hit,lamp})
-  solid(-2.085,.306,-.45,.55,.49,2.14,oak)
-  for(let k=0;k<23;k++)b(-2.263,1.75,-1.69+k*.108,.076,2.38,.049,oak)
-  plant(-2.01,.56,-1.19,.176)
+  solid(-1.525,.306,-.45,.45,.49,2.14,oak)
+  for(let k=0;k<23;k++)b(-1.765,1.75,-1.69+k*.108,.062,2.38,.049,oak)
+  plant(-1.46,.56,-1.19,.176)
   solid(.257,.51,-4.079,2.16,.90,.086,trim)
   b(.257,.988,-4.079,2.17,.075,.108,oak)
   b(-1.63,1.505,-1.739,1.29,1.14,.07,oak)
@@ -989,14 +966,17 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   // Miscellaneous service details, porch stoop, mail slot and drain grids
   b(0,.05,1.27,2.374,.10,.75,0x938878,0,'stone')
   b(.017,.082,1.829,2.417,.036,.365,0xab9f8f,0,'stone')
-  b(-1.984,1.381,1.042,.365,.544,.084,0x433e38)
-  b(-1.99,1.567,1.09,.298,.028,.03,0x191a1a)
-  b(-1.994,1.474,1.097,.207,.094,.018,brass)
-  for(let i=0;i<4;i++)b(-2.053+i*.038,1.476,1.109,.024,.049,.009,dark)
-  for(let j=0;j<12;j++)b(-2.108+j*.022,1.231,1.095,.012,.142,.016,dark)
+  b(-1.56,1.285,1.042,.365,.544,.084,0x433e38)
+  b(-1.566,1.471,1.09,.298,.028,.03,0x191a1a)
+  b(-1.57,1.378,1.097,.207,.094,.018,brass)
+  for(let i=0;i<4;i++)b(-1.629+i*.038,1.38,1.109,.024,.049,.009,dark)
+  for(let j=0;j<12;j++)b(-1.684+j*.022,1.135,1.095,.012,.142,.016,dark)
   for(let x of [-5.563,7.364]){
-    cyl(x,3.217,1.071,.052,6.346,0x989089,'iron')
-    for(let j=0;j<4;j++)cyl(x,.352+1.686*j,1.071,.064,.052,0x605b57,'iron')
+    cyl(x,x<0?4.78:3.217,1.071,.052,x<0?3.18:6.346,0x989089,'iron')
+    for(let j=0;j<4;j++){
+      if(x<0&&j<2){rnd();rnd();continue}
+      cyl(x,.352+1.686*j,1.071,.064,.052,0x605b57,'iron')
+    }
   }
   b(4.616,.503,1.038,5.566,.103,.193,0xbbb8ae,0,'stone')
   for(let x of [1.874,3.708,5.526,7.309])b(x,1.63,1.024,.041,2.169,.04,dark)
@@ -1044,14 +1024,14 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
       b(x,3.597+row*.603,1.006,w,.59,.016,row%2?0xc7bfb5:0xcfc8c0,0,'stone')
     }
   }
-  for(const x of [-1.658,1.415]){
-    const w=x<0?1.292:.803
+  for(const x of [-1.406,1.415]){
+    const w=x<0?.788:.803
     for(let row=0;row<8;row++){
       b(x,.256+row*.368,1.016,w,.358,.032,row%3?0xb9afa1:0xb0a593,0,'stone')
     }
   }
-  b(-4.012,2.442,1.065,2.98,.111,.192,slate)
-  for(let i=0;i<4;i++)b(-4.012,2.574+i*.117,1.014,2.98,.075,.08,0x855d41,0,'wood')
+  // The obsolete five decorative garage lintel bands are now a real roller box.
+  for(let i=0;i<10;i++)rnd()
   for(const y of [.485,1.11,1.735,2.36,3.76,4.385,5.01,5.635]){
     b(3.989,y,-5.607,5.695,.014,.017,0x857f76)
   }
