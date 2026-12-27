@@ -1,3 +1,4 @@
+import {createPracticalSpill} from './finish-details.js'
 // Three bedrooms, the bow reading nook and the washitsu. All interactions
 // belong to the public mounted shop; host owns feet, the camera and input.
 import * as T from 'three'
@@ -89,7 +90,10 @@ export function createBedrooms(ctx,settings,change,carry){
     for(const f of [[.006,1],[r*1.18,.73]])lathe(fixture,0,h*.72+f[0],0,[[r*f[1],0],[r*f[1],.006],[r*f[1]-.004,.008]],gold,'iron',24)
     const glow=cylinder(fixture,0,h*.72+.01,0,r*.88,r*.88,.007,0xffcf89,'glow',20);glow.userData.animated=true
     batch(fixture);let previous
-    const sync=()=>{const on=settings[key]!==false;if(on===previous)return;previous=on;shade.material.color.setHex(on?0xffdda1:0x8b8273);glow.visible=on}
+    const pool=createPracticalSpill(ctx,key+'-table',x,y+.006,z,.80*scale,.72*scale)
+    const behind={bedside:-2.574,masterRightLit:-2.574,westBedLit:-2.564,bayBedLit:-2.153}[key]
+    const wall=behind!==undefined?createPracticalSpill(ctx,key+'-wall',x,y+h*.62,behind,.85*scale,1.12*scale,true):null
+    const sync=()=>{const on=settings[key]!==false;if(on===previous)return;previous=on;shade.material.color.setHex(on?0xffdda1:0x8b8273);glow.visible=on;pool.set(on);wall?.set(on)}
     sync();steppers.push(sync)
   }
   function nightstand(x,y,z,w,key,title){

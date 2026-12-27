@@ -3,15 +3,40 @@
 // protection imposed by LinkiTown. Everything is driven by public frame dt.
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {finishTile} from './night.js'
 
 export const ENTRY=Object.freeze({z:-.57,width:1.72,bottom:.067,top:2.46,track:.86})
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 const smooth=v=>v*v*(3-2*v)
-function tint(ctx,color,surface='paint',extra={}){
- return ctx.material?.({color,surface,...extra})??new T.MeshBasicMaterial({color,...(extra.transparent?{transparent:true,opacity:extra.opacity??.2,depthWrite:false}:{})})
+function tint(ctx,color,surface='paint',extra={},owner=ctx.root){
+ const textured=['wood','fabric','stone','metal'].includes(surface)&&!extra.transparent
+ const map=textured?finishTile(owner,surface==='fabric'?'cloth':surface):null
+ const m=ctx.material?.({color,surface,...extra,...(map?{map,colorSpace:'linear',vertexColors:true}:{})})??new T.MeshBasicMaterial({color,map,vertexColors:textured,...(extra.transparent?{transparent:true,opacity:extra.opacity??.2,depthWrite:false}:{})})
+ if(textured)m.userData.entryFinish=surface
+ if(extra.transparent)m.forceSinglePass=true
+ return m
 }
+
 const group=(p,n,x=0,y=0,z=0)=>{const g=new T.Group();g.name=n;g.position.set(x,y,z);p.add(g);return g}
-function add(p,n,g,m,x,y,z){const o=new T.Mesh(g,m);o.name=n;o.position.set(x,y,z);p.add(o);return o}
+function add(p,n,g,m,x,y,z){
+ const kind=m.userData.entryFinish
+ if(kind){
+   const a=g.attributes.position,v=g.attributes.normal,c=new Float32Array(a.count*3),uv=new Float32Array(a.count*2)
+   const vertical=kind==='wood'&&(g.parameters?.height??0)>Math.max(g.parameters?.width??0,g.parameters?.depth??0)
+   for(let i=0;i<a.count;i++){
+     const X=a.getX(i),Y=a.getY(i),Z=a.getZ(i),nx=v.getX(i),ny=v.getY(i),nz=v.getZ(i)
+     let u=Math.abs(ny)>.62?X:Math.abs(nx)>.68?Z:X,t=Math.abs(ny)>.62?Z:Y
+     if(vertical&&Math.abs(ny)<.62)[u,t]=[t,u]
+     uv[2*i]=u*.61+.29;uv[2*i+1]=t*.61+.41
+     const shade=.76+.16*Math.max(0,ny)+.105*Math.max(0,nz)+.035*Math.max(0,nx)
+     c.set([shade,shade,shade],i*3)
+   }
+   g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ }
+ const o=new T.Mesh(g,m);o.name=n;o.position.set(x,y,z);p.add(o);return o
+}
+const pane=(p,n,m,x,y,z,w,h,side=false)=>add(p,n,new T.PlaneGeometry(w,h).rotateY(side?Math.PI/2:0),m,x,y,z)
+
 const box=(p,n,m,x,y,z,w,h,d,r=0)=>add(p,n,r?new RoundedBoxGeometry(w,h,d,1,Math.min(r,w*.45,h*.45,d*.45)):new T.BoxGeometry(w,h,d),m,x,y,z)
 const cyl=(p,n,m,x,y,z,r,h,nS=24)=>add(p,n,new T.CylinderGeometry(r,r,h,nS),m,x,y,z)
 function rod(p,n,m,a,b,r){const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),o=add(p,n,new T.CylinderGeometry(r,r,d.length(),10),m,...A.lerp(B,.5).toArray());o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o}
@@ -54,14 +79,15 @@ function modestChime(ctx){
 // All XZ gates clear upstairs; fixed side panels have real-height cuboids.
 export function createEntrance(ctx,settings,change,carry){
  const root=group(ctx.root,'R5-genkan')
- const oak=tint(ctx,0xa47755,'wood',{roughness:.77}),dark=tint(ctx,0x242b2b,'metal',{roughness:.49}),bronze=tint(ctx,0x977c51,'metal',{roughness:.35}),ivory=tint(ctx,0xd5cbb8,'stone',{roughness:.8}),cloth=tint(ctx,0xc5beaf,'fabric',{roughness:.9})
- const glazing=tint(ctx,0x79999f,'glass',{transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide})
+ const tone=(color,surface,extra={})=>tint(ctx,color,surface,extra,settings)
+ const oak=tone(0xa48b6c,'wood',{roughness:.77}),dark=tone(0x242b2b,'metal',{roughness:.49}),bronze=tone(0x977c51,'metal',{roughness:.35}),ivory=tone(0xd5cbb8,'stone',{roughness:.8}),cloth=tone(0xc5beaf,'fabric',{roughness:.9})
+ const glazing=tone(0xb5c6c4,'glass',{transparent:true,opacity:.095,depthWrite:false,side:T.DoubleSide,wetResponse:.05})
  const lampMat=new T.MeshBasicMaterial({color:0xd1c5a1}),ledMat=new T.MeshBasicMaterial({color:0x586c61})
  const z=ENTRY.z,H=ENTRY.top-ENTRY.bottom,cy=ENTRY.bottom+H/2,w=ENTRY.width/2
  // Fixed recessed side panels and integrated door pockets, clear glazing.
  for(const s of [-1,1]){
    const X=s*(w+.425)
-   box(root,'entry-pocket-glass',glazing,X,cy,z,.85,H-.085,.036)
+   pane(root,'entry-pocket-glass',glazing,X,cy,z,.85,H-.085)
    for(const x of [s*w,s*(w+.85)])box(root,'entry-pocket-black-jamb',dark,x,cy,z,.055,H,.098,.006)
    box(root,'entry-pocket-lower-stile',dark,X,.107,z,.86,.064,.09,.006)
    box(root,'entry-pocket-upper-stile',dark,X,ENTRY.top-.025,z,.86,.052,.09,.006)
@@ -69,7 +95,7 @@ export function createEntrance(ctx,settings,change,carry){
    // The existing front portal is open under the canopy; a short glass
    // vestibule guide physically connects front jamb to recessed door.
    const vx=s*.906,vz=(z+.925)/2,D=.925-z
-   box(root,'entry-vestibule-side-glass',glazing,vx,cy,vz,.034,H-.13,D-.06)
+   pane(root,'entry-vestibule-side-glass',glazing,vx,cy,vz,D-.06,H-.13,true)
    for(const zz of [z,.925])box(root,'entry-vestibule-end-jamb',dark,vx,cy,zz,.072,H,.065,.005)
    box(root,'entry-vestibule-top-rail',dark,vx,ENTRY.top-.03,vz,.063,.07,D,.006)
    box(root,'entry-vestibule-floor-edging',bronze,vx,.093,vz,.065,.042,D,.003)
@@ -89,7 +115,7 @@ export function createEntrance(ctx,settings,change,carry){
  for(const s of [-1,1]){
    const leaf=group(root,'entry-slide-'+(s<0?'left':'right'),s*w/2,0,z)
    ctx.lighting?.markShadow?.(leaf,{cast:false,receive:false,dynamic:true})
-   box(leaf,'entry-glazed-leaf-pane',glazing,0,cy,0,w-.078,H-.115,.028)
+   pane(leaf,'entry-glazed-leaf-pane',glazing,0,cy,0,w-.078,H-.115)
    for(const k of [-1,1]){
      box(leaf,'entry-leaf-vertical-stile',dark,k*(w/2-.024),cy,0,.050,H,.054,.006)
      box(leaf,'entry-leaf-end-rail',dark,0,k<0?ENTRY.bottom+.028:ENTRY.top-.029,0,w,.056,.055,.005)
@@ -148,7 +174,7 @@ export function createEntrance(ctx,settings,change,carry){
  ctx.cuboid(-1.486,.745,-1.432,.42,1.38,.50,{blocksSight:false})
  const sliders=[]
  for(const s of [-1,1]){
-   const panel=group(shoe,'shoe-cabinet-sliding-'+s,.218+(s>0?.013:0),0,s*.122)
+   const panel=group(shoe,'shoe-cabinet-sliding-'+s,.218+(s>0?.013:0),0,s*.122);panel.userData.moving=true
    box(panel,'shoe-sliding-door-leaf',oak,0,.744,0,.028,1.34,.232,.007)
    for(let i=0;i<4;i++)box(panel,'shoe-door-grain-seam',dark,.016,.744,-.086+i*.056,.004,1.29,.002)
    const handle=box(panel,'shoe-cabinet-pull-'+s,bronze,.028,.73,-s*.074,.025,.123,.042,.007)
@@ -158,7 +184,7 @@ export function createEntrance(ctx,settings,change,carry){
  let cabinetOpen=0,cabinetShift=0
  function pair(parent,name,x,y,z,shade,slipper=false,rotate=0){
    const pairRoot=group(parent,name,x,y,z);pairRoot.rotation.y=rotate
-   const upper=tint(ctx,shade,'fabric',{roughness:.88}),sole=tint(ctx,0x51483d,'paint')
+   const upper=tone(shade,'fabric',{roughness:.88}),sole=tone(0x51483d,'paint')
    for(const s of [-1,1]){
      const g=group(pairRoot,'shoe-'+s,0,0,s*.085)
      box(g,'shoe-sole',sole,0,.015,0,.22,.022,.085,.013)
@@ -178,7 +204,7 @@ export function createEntrance(ctx,settings,change,carry){
  ctx.interact(seat,()=>{ctx.rest([-1.38,1.18,-.914],[-.58,.96,-.914])},2.5)
  const standingSlippers=pair(root,'entry-house-slippers',-1.112,.077,-1.10,0x8a9b80,true)
  const streetShoes=pair(root,'entry-outdoor-shoes',-1.112,.077,-1.10,0x79624c,false)
- streetShoes.visible=false
+ streetShoes.visible=false;streetShoes.userData.moving=true;standingSlippers.userData.moving=true
  const mat=box(root,'entry-shoe-tray',ivory,-1.114,.082,-1.10,.36,.014,.313,.006)
  let slippers=false
  ctx.interact(mat,()=>{slippers=!slippers;standingSlippers.visible=!slippers;streetShoes.visible=slippers;ctx.say(slippers?'已换室内拖鞋，街鞋放在鞋托。':'换回了外出的鞋。')},2.3)
@@ -192,7 +218,7 @@ export function createEntrance(ctx,settings,change,carry){
  for(let j=0;j<8;j++){const a=j*Math.PI/4;rod(stand,'umbrella-stand-rail',dark,[.116*Math.cos(a),.045,.116*Math.sin(a)],[.126*Math.cos(a),.56,.126*Math.sin(a)],.009)}
  function umbrella(parent,name,x,y,z,col){
    const g=group(parent,name,x,y,z)
-   const silk=tint(ctx,col,'fabric',{roughness:.84})
+   const silk=tone(col,'fabric',{roughness:.84})
    add(g,'umbrella-folded-canopy',new T.CylinderGeometry(.026,.009,.51,9),silk,0,.29,0)
    rod(g,'umbrella-steel-shaft',bronze,[0,.10,0],[0,.81,0],.004)
    for(let i=0;i<6;i++){const a=i*Math.PI/3;rod(g,'umbrella-folded-seam',dark,[.009*Math.cos(a),.06,.009*Math.sin(a)],[.027*Math.cos(a),.54,.027*Math.sin(a)],.002)}
@@ -201,7 +227,7 @@ export function createEntrance(ctx,settings,change,carry){
    return g
  }
  const one=umbrella(stand,'entry-folded-umbrella',-.051,.04,0,0x46565e),two=umbrella(stand,'entry-cream-umbrella',.047,.04,.022,0xb4a58b)
- const hand=new T.Group();hand.name='entry-held-folded-umbrella';hand.position.set(.18,-.31,-.42);hand.rotation.z=-.62;umbrella(hand,'hand-umbrella',0,-.18,0,0x46565e);hand.scale.setScalar(.58)
+ one.userData.moving=true;const hand=new T.Group();hand.name='entry-held-folded-umbrella';hand.position.set(.18,-.31,-.42);hand.rotation.z=-.62;umbrella(hand,'hand-umbrella',0,-.18,0,0x46565e);hand.scale.setScalar(.58)
  const umbrellaItem={id:'entry-umbrella',kind:'tool',title:'折伞',label:'收好的折伞',model:hand,use(){if(carry.isHeld(this))ctx.say('折伞已收好；拿回玄关伞架即可放回。')}}
  const umbrellaHook=one.getObjectByName('umbrella-bent-grip')
  ctx.interact(umbrellaHook,()=>{if(carry.take(umbrellaItem)){one.visible=false;ctx.say('拿起了折伞。点击伞架可以归还。')}else ctx.say('请先放回手里的物品。')},2.3)

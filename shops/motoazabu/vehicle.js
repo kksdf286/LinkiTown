@@ -99,6 +99,16 @@ vec3 vehicleFinish(vec3 base){
   float reflAmount=amount*(.45+fresnel*.90)*(1.+wet*.12);
   vec3 env=vehicleReflect(refl,rough)*reflAmount*(.55+.45*lamp);
   vec3 color=base*ambient+env;
+  // The dark metallic paint is not polished black plastic. A restrained
+  // fine flake modulates the existing clearcoat only when spatially resolved;
+  // no random temporal sparkle, no additional sampling or reflection camera.
+  if(materialType<.5&&rough<.20){
+    float samples=length(fwidth(pos*125.));
+    float visible=1.-smoothstep(.35,1.1,samples);
+    float flake=sin(dot(pos,vec3(276.,191.,347.))+sin(pos.x*141.)*1.3);
+    color+=env*visible*.035*flake;
+  }
+
   if(materialType>1.5 && materialType<2.5)color=mix(base*.48,base*.66+env,1.);
   if(materialType>2.5&&materialType<3.5)color=base*(.85+.11*lamp)+env*.40;
   if(materialType>3.5){
@@ -138,7 +148,7 @@ vec3 vehicleFinish(vec3 base){
 export function makeVehicleMaterials(ctx,root){
   const environment=makeVehicleEnvironment(),inv=new T.Matrix4(),illumination=new T.Vector4(1,.7,0,.45)
   const mats={},specs={
-    paint:[0x1b1e21,.125,.59,0,1,'lacquer'], // obsidian black metallic
+    paint:[0x202328,.142,.65,0,1,'lacquer'], // obsidian black metallic
     glass:[0x26343d,.14,.40,2,.34,null],
     glassRear:[0x192630,.13,.42,2,.46,null],
     glassEdge:[0x1a1c20,.66,.09,0,1,'paint'],
@@ -207,7 +217,7 @@ export function makeVehicleMaterials(ctx,root){
         outgoingLight=vehicleFinish(outgoingLight);
         #include <opaque_fragment>`)
     }
-    m.customProgramCacheKey=()=>baseCache+'-g450d-original-reflection-interior-r4'
+    m.customProgramCacheKey=()=>baseCache+'-g450d-original-reflection-interior-r10'
     mats[key]=m
   }
   const update=(power,wet,day=ctx?.weather?.daylight??ctx?.lighting?.daylight??0,cabin=.45)=>illumination.set(clamp(power),clamp(wet),clamp(day),clamp(cabin))

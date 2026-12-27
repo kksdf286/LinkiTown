@@ -60,8 +60,8 @@ export function house(ctx,settings) {
     g.setAttribute('color',new T.BufferAttribute(rgb,3))
     const parent=drapes.includes(layer)?layer:detail||kind==='rib'?close:fixed
     const group=kind==='light'||kind==='paper'||kind==='rib'?'light':
-      kind==='glass'||kind==='silk'||kind==='wood'||kind==='stone'?kind:
-      kind==='cloth'||kind==='rug'?'cloth':
+      kind==='glass'||kind==='silk'||kind==='wood'||kind==='stone'||kind==='ceramic'||kind==='plaster'?kind:
+      kind==='cloth'||kind==='rug'?kind:
       kind==='metal'||kind==='iron'?metalBatch:'solid'
     bake(g,kind)
     const key=parent.name+'_'+group
@@ -406,7 +406,7 @@ export function house(ctx,settings) {
       while(x<x1-.002){
         let d=Math.min(x1-x,(x===x0 ? .41 : 1.59)+rnd()*1.39)
         if(x+d>x1-.34)d=x1-x
-        const tint=new T.Color(0xd5af80).multiplyScalar(.849+rnd()*.219)
+        const tint=new T.Color(0xc9aa85).multiplyScalar(.895+rnd()*.175)
         b(x+d/2,y-.005,z0+(row+.5)*w,d-gap,.012,w-gap,tint,0,'wood')
         x+=d
       }
@@ -1061,7 +1061,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   }
   for(const {parent,geos,kind} of bins.values()){
     const g=mergeGeometries(geos,false)
-    if(kind!=='iron')g.deleteAttribute('normal')
+    if(kind!=='iron'&&kind!=='ceramic')g.deleteAttribute('normal')
     const m=new T.Mesh(g,material(kind))
     if(kind==='light'||kind==='paper'||kind==='rib')m.userData.townShadow={cast:false}
     m.name=kind

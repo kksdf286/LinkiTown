@@ -8,6 +8,7 @@ import {createEntrance,ENTRY} from './entrance.js'
 import {createLounge} from './lounge.js'
 import {createKitchen} from './kitchen.js'
 import {createBedrooms,BEDROOM_DEFAULTS} from './bedrooms.js'
+import {createHouseFinish} from './finish-details.js'
 
 // All coordinates are local to hill-n2. The town owns transforms, movement and audio.
 export function createShop(ctx){
@@ -27,8 +28,8 @@ export function createShop(ctx){
     })).catch(fail)
   }
   const model=house(ctx,settings)
+  createHouseFinish(ctx,settings)
   contacts(ctx.root)
-  ctx.lighting?.floorShadow?.(.076,[-2.35,-5.45,7.3,.85])
 
   // Mount the plaque on the street-facing nose of the canopy, not the hidden lintel.
   // Two lines stay legible; one target shows the exact full caption in the HUD.
@@ -65,6 +66,11 @@ export function createShop(ctx){
   const kitchen=createKitchen(ctx,settings,change,carry)
   const rooms=createBedrooms(ctx,settings,change,carry)
   const life=living(ctx,settings,change,target,rest)
+  // The shared fixed-furniture penumbra is baked after modular furniture.
+  // Split upper-floor panels around the stair/atrium; never shadow the void.
+  ctx.lighting?.floorShadow?.(.076,[-2.35,-5.45,7.3,.85])
+  ctx.lighting?.floorShadow?.(3.304,[-5.45,-2.58,-2.19,.85])
+  ctx.lighting?.floorShadow?.(3.304,[4.62,-2.16,7.24,.85])
   let width=0
 
   // User input wins if the storage backend responds after the first interaction.
