@@ -108,3 +108,30 @@ test('R5/R6/R7 carry exact identity and single ownership, a drink cannot duplica
  click('b');assert.equal(carry.getSpot('b').item,drink);assert.equal(carry.getSpot('a').item,null)
  click('b');drink.use();assert.equal(carry.current,null);assert.equal(carry.status(drink),'free')
 })
+
+// Integration: exercise the actual single mounted shop, not isolated mock carry.
+// Keep references across every room transfer to prove no duplication or loss.
+test('R5–R7 integrated mounted shop: coffee, real books and tea share the same hand and table slots',async t=>{
+ const f=fixture(t);await io()
+ f.seed(3.75,-4.17);f.click('r6-mug');f.step(18);f.click('r6-gooseneck-kettle');f.step(75);f.click('r6-mug')
+ const coffee=f.shop.heldItem;assert.equal(coffee.id,'r6-coffee')
+ f.seed(4.45,-1.33);f.click('drink-spot-living');assert.equal(f.shop.heldItem,null)
+ f.click('book-cover-living-house');const book=f.shop.heldItem;assert.equal(book.id,'book-living-house')
+ f.click('drink-spot-living');assert.equal(f.shop.heldItem,book)
+ f.shop.heldItem.use();f.step(3);assert.ok(f.obj('book-open-living-house').visible)
+ f.click('book-close-living-house');f.click('book-return-living-house');assert.equal(f.shop.heldItem,null)
+ f.click('drink-spot-living');assert.equal(f.shop.heldItem,coffee)
+ f.seed(10.19,-.30);f.click('drink-spot-courtyard');assert.equal(f.shop.heldItem,null)
+ f.seed(-3.09,-.07,3.30);f.click('book-cover-r7-west-fieldnotes');assert.equal(f.shop.heldItem.id,'book-r7-west-fieldnotes');f.click('book-return-r7-west-fieldnotes');assert.equal(f.shop.heldItem,null)
+ f.seed(5.27,-4.17,3.394);f.click('r7-rest-zabuton-west');f.click('r7-tea-tin');f.click('r7-tea-pot');f.step(53);f.click('r7-tea-pot');f.step(39);f.click('r7-tea-cup')
+ const tea=f.shop.heldItem;assert.equal(tea.id,'washitsu-sencha');assert.notEqual(tea,coffee)
+ f.click('drink-spot-washitsu');assert.equal(f.shop.heldItem,null);f.click('drink-spot-washitsu');assert.equal(f.shop.heldItem,tea)
+ f.shop.stand();f.seed(10.19,-.30);f.click('drink-spot-courtyard');assert.equal(f.shop.heldItem,tea,'occupied courtyard spot cannot replace existing coffee or tea')
+ f.seed(4.45,-1.33);f.click('drink-spot-living');assert.equal(f.shop.heldItem,null)
+ f.seed(10.19,-.30);f.click('drink-spot-courtyard');assert.equal(f.shop.heldItem,coffee)
+ for(let i=0;i<3;i++){coffee.use();f.step(25)}
+ f.seed(4.40,-4.13);f.click('r6-wash-saucer');f.step(30);assert.equal(f.shop.heldItem,null)
+ f.seed(4.45,-1.33);f.click('drink-spot-living');assert.equal(f.shop.heldItem,tea)
+ for(let i=0;i<2;i++){tea.use();f.step(25)}
+ f.seed(5.27,-4.17,3.394);f.click('r7-rest-zabuton-west');f.click('r7-tea-cup');assert.equal(f.shop.heldItem,null)
+})

@@ -6,10 +6,12 @@ import {createGarage} from './garage.js'
 import {createHomeCarry} from './carry.js'
 import {createEntrance,ENTRY} from './entrance.js'
 import {createLounge} from './lounge.js'
+import {createKitchen} from './kitchen.js'
+import {createBedrooms,BEDROOM_DEFAULTS} from './bedrooms.js'
 
 // All coordinates are local to hill-n2. The town owns transforms, movement and audio.
 export function createShop(ctx){
-  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false,garageClosed:true,entryLocked:false,loungeLamp:true,readingLamp:true}
+  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false,garageClosed:true,entryLocked:false,loungeLamp:true,readingLamp:true,...BEDROOM_DEFAULTS}
   const changed=new Set()
   let warned=false
   function fail(){
@@ -44,19 +46,7 @@ export function createShop(ctx){
   }
   const rest=(eye,look)=>()=>ctx.rest(eye,look)
   target(9.325,.532,.72,2.78,.092,.65,rest([9.32,1.205,.72],[10.69,1.71,-.75]))
-  target(4.65,3.74,1.356,1.859,.107,.736,rest([4.65,4.48,1.286],[4.66,4.53,2.36]))
   target(4.66,7.032,-.15,2.21,.073,.68,rest([4.66,7.67,-.15],[4.66,7.65,2.38]))
-  target(14.87,.632,-1.418,1.93,.144,1.93,rest([14.87,.977,-1.78],[12.54,1.15,-1.06]))
-  target(5.45,3.814,-5.02,2.23,.15,.77,rest([5.45,4.55,-4.97],[7.16,4.59,-3.65]))
-
-  const bulb=ctx.box(3.28,4.14,1.17,.31,.36,.31,0xffca82)
-  const applyLamp=()=>bulb.material.color.setScalar(settings.bowLit===false ? .14 : 1.87).multiply({r:1,g:.617,b:.304})
-  applyLamp()
-  ctx.interact(bulb,()=>{
-    change('bowLit',!settings.bowLit)
-    applyLamp()
-    ctx.say(settings.bowLit?'开了阅读灯。':'关了灯，窗玻璃里映出街灯。')
-  },2.2)
 
   // One controller owns the four sashes, physical segments and settling.
   // An immediate command wins over a late storage read, while only the
@@ -72,6 +62,8 @@ export function createShop(ctx){
   const carry=createHomeCarry(ctx)
   const entrance=createEntrance(ctx,settings,change,carry)
   const lounge=createLounge(ctx,settings,change,carry)
+  const kitchen=createKitchen(ctx,settings,change,carry)
+  const rooms=createBedrooms(ctx,settings,change,carry)
   const life=living(ctx,settings,change,target,rest)
   let width=0
 
@@ -83,7 +75,6 @@ export function createShop(ctx){
     }
     if(!changed.has('closed'))door.restore(settings.closed)
     if(!changed.has('garageClosed'))garage.restore(settings.garageClosed)
-    applyLamp()
     width=Number(settings.curtains)
     model.curtainWidth(width)
   }).catch(fail)
@@ -97,6 +88,8 @@ export function createShop(ctx){
       garage.update(p,dt,muted,resting,view)
       entrance.update(p,dt,muted)
       lounge.update(p,dt,resting,view)
+      kitchen.update(p,dt,resting,view,muted)
+      rooms.update(p,dt,resting,view)
       life.update(p,dt)
       const next=Math.max(0,Math.min(1,width+(settings.curtains?1:-1)*dt*1.65))
       if(next!==width){width=next;model.curtainWidth(width)}

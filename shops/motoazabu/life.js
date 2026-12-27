@@ -22,7 +22,6 @@ export function living(ctx,settings,change,target,rest){
     target(x,y,z,.17,.206,.17,()=>{change(key,!settings[key]);say(label+(settings[key]?'已打开。':'已关闭。'))})
   }
   switchAt('vanity',-1.044,1.19,-1.991,'客卫镜灯')
-  switchAt('bedside',16.089,.768,-2.523,'床头灯')
   // A pocket panel and a brass latch on the fixed jamb. Gates are XZ-only in
   // LinkiTown, so apply the physical barrier only on its own storey.
   const privacy=[]
