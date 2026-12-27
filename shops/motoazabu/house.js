@@ -343,12 +343,16 @@ export function house(ctx,settings) {
   oval(-1.73,1.65,-1.66,.28,.28,.026,0xcc7646)
   // Millwork and kitchen: 2 real recessed bowls, swan necks and fluted door fronts.
   function kitchen(){
-    hit(4.43,.55,-5.09,3.48,.95,.735)
+    // Solid for feet, not an invisible wall across open refrigerator shelves.
+    // Exposed appliance cheeks/lid have separate LOS solids in kitchen.js.
+    hit(4.43,.55,-5.09,3.48,.95,.735,true)
     const L=2.69,H=6.172,base=0xd4c9b6
     b(4.43,.122,-5.095,3.34,.126,.57,0x695b4c)
-    b(4.718,.564,-5.14,2.85,.769,.565,0x826e5b)
+    b(5.287,.564,-5.14,1.710,.769,.565,0x826e5b)
     for(let i=1;i<6;i++){
       const x=L+.292+i*.576
+      // These two working bays are genuinely hollow behind their moving faces.
+      if(i<3){for(let k=0;k<6;k++)rnd();continue}
       for(let j=0;j<2;j++)round(x,.364+j*.391,-4.817,.57,.382,.096,.007,base,'plaster',0,0,0,1)
       b(x,.923,-4.75,.326,.011,.031,brass)
     }
@@ -377,11 +381,11 @@ export function house(ctx,settings) {
     }
     b(4.43,1.797,-5.239,3.459,.032,.342,stone)
     lamp(4.43,1.769,-5.175,3.34,.027,.041)
-    round(3.41,1.034,-5.046,.837,.019,.486,.008,0x282a29,'ceramic')
-    for(let x of [3.203,3.608])shape(new T.TorusGeometry(.16,.002,4,40).rotateX(Math.PI/2),x,1.045,-5.055,0x6d6761)
-    lathe(3.2,1.047,-5.06,[[0,0],[.105,0],[.126,.022],[.135,.116],[.156,.137],[.143,.146],[.096,.186],[0,.188]],0x3b3933,'ceramic')
-    cyl(3.2,1.25,-5.06,.029,.054,oak)
-    tube([[3.07,1.152,-5.06],[3.076,1.339,-5.06],[3.2,1.381,-5.06],[3.322,1.339,-5.06],[3.33,1.152,-5.06]],.011,0x38342e)
+    round(3.157,1.034,-5.046,.778,.019,.459,.008,0x282a29,'ceramic')
+    for(let x of [2.988,3.326])shape(new T.TorusGeometry(.142,.002,4,40).rotateX(Math.PI/2),x,1.045,-5.055,0x6d6761)
+    // R6 replaces the fixed kettle with the moving, pouring kettle.
+    // Consume the former three surface offsets to preserve unrelated seeded decoration.
+    for(let i=0;i<6;i++)rnd()
     for(let i=0;i<3;i++){
       let x=4.045+i*.125,h=.134+i*.041
       cyl(x,1.024+h/2,-5.223,.052,h,i===1?0x575745:cream,'ceramic')
