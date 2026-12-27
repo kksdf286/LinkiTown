@@ -2,6 +2,7 @@
 // All controls are real scene meshes; the host owns input, carry view and
 // rest camera. The open pages are one object, never a duplicate held book.
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const PI=Math.PI
 const C={paper:0xf1e7d3,edge:0xc4b49a,ink:0x26332f,leather:0x755649,brass:0xb19a68}
 
@@ -16,6 +17,24 @@ function text(ctx,parent,name,str,x,y,z,w,h,{bg='#f1e7d3',fg='#293b36',rotate=0}
 function line(parent,x1,y1,x2,y2,z,col=0x536760,t=.002){
   const q=box(parent,'original-book-line',(x1+x2)/2,(y1+y2)/2,z,Math.hypot(x2-x1,y2-y1),t,.001,col)
   q.rotation.z=Math.atan2(y2-y1,x2-x1)
+}
+// An illustration is rigid ink on one page, not an independently selectable
+// building, stroke, leaf or lit window. Bake its original linear colours into
+// one draw without flattening page text, click surfaces or separate spreads.
+function batchInk(sheet,material){
+  const parts=[]
+  for(const o of sheet.children.slice()){
+    o.updateMatrix()
+    const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix)
+    const p=g.attributes.position, rgb=new Float32Array(3*p.count)
+    const c=o.material.color
+    for(let j=0;j<rgb.length;j+=3){rgb[j]=c.r;rgb[j+1]=c.g;rgb[j+2]=c.b}
+    g.setAttribute('color',new T.BufferAttribute(rgb,3))
+    sheet.remove(o);o.geometry.dispose();o.material.dispose();parts.push(g)
+  }
+  if(!parts.length)return
+  const geometry=mergeGeometries(parts);for(const g of parts)g.dispose()
+  const mesh=new T.Mesh(geometry,material);mesh.name='book-printed-illustration';sheet.add(mesh)
 }
 function art(parent,type,cx,cy,z,w,h,seed){
   const px=(u)=>cx+w*u,py=(v)=>cy+h*v
@@ -71,10 +90,11 @@ export function createReadableBook(ctx,carry,{id,title,subtitle='',home,yaw=0,co
   const left=box(open,'book-left-'+id,-L/2,0,-.006,L-.007,H,.017,C.paper)
   const right=box(open,'book-right-'+id,L/2,0,-.006,L-.007,H,.017,C.paper)
   box(open,'book-open-spine',0,0,.006,.009,H,.008,C.edge)
-  const sheets=[]
+  const sheets=[],ink=new T.MeshBasicMaterial({vertexColors:true})
   for(let i=0;i<pages.length;i++){
     const spec=pages[i],sheet=new T.Group();sheet.name='book-page-spread-'+id+'-'+i;open.add(sheet);sheet.visible=i===0;sheets.push(sheet)
     art(sheet,spec.art??'abstract',-L/2,.023,.009,L*.76,H*.58,i)
+    batchInk(sheet,ink)
     text(ctx,sheet,'book-page-figure',spec.figure||subtitle||'月见町日常',-L/2,-.077,.011,L*.84,.025,{})
     text(ctx,sheet,'book-page-heading',spec.heading??String(i+1),L/2,.101,.011,L*.86,.034,{})
     const lines=(spec.lines??[]).slice(0,5)
@@ -86,6 +106,7 @@ export function createReadableBook(ctx,carry,{id,title,subtitle='',home,yaw=0,co
   const close=box(open,'book-close-'+id,0,.157,.007,.102,.037,.012,0x6b5545)
   text(ctx,open,'book-close-label','合上',0,.157,.014,.100,.032,{bg:'#6b5545',fg:'#f4e5ca'})
 
+  const sampledView={eye:new T.Vector3(),direction:new T.Vector3()}
   let page=0,reading=false,lastView=null,openEye=null,ownTaken=false
   function draw(){
     sheets.forEach((g,i)=>g.visible=i===page)
@@ -139,9 +160,23 @@ export function createReadableBook(ctx,carry,{id,title,subtitle='',home,yaw=0,co
   ctx.interact(cover,take,2.8);ctx.interact(tray,putBack,2.8)
   ctx.interact(left,()=>turn(-1),1.5);ctx.interact(right,()=>turn(1),1.5);ctx.interact(close,()=>shut(),1.5)
   ctx.lighting?.markShadow?.(open,{cast:false,receive:false,dynamic:true})
+  // All targets and their parents must remain visible through the host's
+  // synchronous end-of-mount validation. A zero-size resting pose prevents
+  // an unrendered spread flashing before the first update/browser paint.
+  open.scale.setScalar(0);tray.scale.setScalar(0)
+  let restingPoseReady=false
+  function initRestingPose(){
+    if(restingPoseReady||ctx.signal?.aborted)return
+    restingPoseReady=true
+    open.visible=reading;tray.visible=ownTaken&&!reading&&carry.isHeld(item)
+    open.scale.setScalar(1);tray.scale.setScalar(1)
+  }
+  queueMicrotask(initRestingPose)
   ctx.onDispose(()=>held.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}}))
   return {item,get reading(){return reading},get page(){return page},update(p,dt,resting,view){
-    lastView=view?{eye:view.eye.clone(),direction:view.direction.clone()}:null
+    initRestingPose()
+    if(view){sampledView.eye.copy(view.eye);sampledView.direction.copy(view.direction);lastView=sampledView}
+    else lastView=null
     if(reading&&(!lastView||!carry.isHeld(item)||lastView.eye.distanceTo(openEye)>.27))shut(false)
     // While reading the book stays in the opening pose. Turning the head
     // then permits real left/right crosshair picking; it never chases the

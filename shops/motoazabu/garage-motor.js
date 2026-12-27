@@ -38,14 +38,17 @@ export function createGarageMotorSound({makeContext=defaultContext}={}){
       if(context.state!=='running'&&context.state!=='closed')Promise.resolve(context.resume()).catch(()=>{})
     }catch{ /* Unsupported or locked audio must never break the door. */ }
   }
+  let lastGain=-1,lastSpeed=-1
   function update(speed,audibility,muted){
     if(!graph||disposed)return
     const strength=Math.max(0,Math.min(1,Math.abs(speed)))
     const gain=muted?0:.048*strength*Math.max(0,Math.min(1,audibility))
     const t=context.currentTime
-    graph.master.gain.setTargetAtTime(gain,t,.034)
-    graph.hum.frequency.setTargetAtTime(48+29*strength,t,.075)
-    graph.filter.frequency.setTargetAtTime(120+105*strength,t,.075)
+    if(gain!==lastGain){graph.master.gain.setTargetAtTime(gain,t,.034);lastGain=gain}
+    if(strength!==lastSpeed){
+      graph.hum.frequency.setTargetAtTime(48+29*strength,t,.075)
+      graph.filter.frequency.setTargetAtTime(120+105*strength,t,.075);lastSpeed=strength
+    }
   }
   function dispose(){
     if(disposed)return

@@ -112,7 +112,11 @@ export function privacyDoors(ctx,f,root){
       for(let i=0;i<count;i++)leaves[i].position.x=pos(i,t)
     }
     align(v)
+    let syncedT=-1,syncedFloor=null
     function sync(t,active){
+      // The host collision rectangles remain registered until explicitly
+      // switched. Keep the settled state; a refused gate is never cached.
+      if(t===syncedT&&active===syncedFloor)return true
       const wanted=new Set()
       if(active)for(const cell of cells)for(let i=0;i<count;i++){
         const u=pos(i,t)
@@ -124,7 +128,7 @@ export function privacyDoors(ctx,f,root){
         added.push(q)
       }
       for(const q of armed)if(!wanted.has(q))q.set(false)
-      armed=wanted
+      armed=wanted;syncedT=t;syncedFloor=active
       return true
     }
     function step(player,dt){
@@ -148,7 +152,7 @@ export function privacyDoors(ctx,f,root){
 export function wetSound(ctx){
   let ac=null,bus=null,buf=null,active=false,dead=false
   ctx.onDispose?.(()=>{dead=true;try{bus?.disconnect();ac?.close()?.catch(()=>{})}catch{}})
-  return {enable(v){active=v;if(bus)bus.gain.setTargetAtTime(v?.10:0,ac.currentTime,.035)},
+  return {enable(v){v=Boolean(v);if(v===active)return;active=v;if(bus)bus.gain.setTargetAtTime(v?.10:0,ac.currentTime,.035)},
     play(type){
       if(!active||dead)return
       try{

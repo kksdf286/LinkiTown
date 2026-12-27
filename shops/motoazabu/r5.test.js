@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createShop} from './index.js'
 import {createHomeCarry} from './carry.js'
+import {createReadableBook} from './book.js'
 import {mountShop,SIDEWALK} from '../../src/city/shop.js'
 import {createStorage,createMemoryBackend} from '../../src/runtime/storage/index.js'
 import meta from './shop.json' with {type:'json'}
@@ -156,4 +157,49 @@ test('R8–R10 integration: wet laundry, original book and roof coffee cannot st
  f.seed(5.75,-1.20,6.545);f.click('r9-seat-roof-east',[.14,0,.10]);f.click('drink-spot-roof');assert.equal(f.shop.heldItem,coffee);assert.ok(!coffee.tableModel.visible)
  for(let i=0;i<3;i++){coffee.use();f.step(25)}
  f.shop.stand();f.seed(4.40,-4.13);f.click('r6-wash-saucer');f.step(25);assert.equal(f.shop.heldItem,null)
+})
+
+// Mount before the first update (e.g. the finder preview). The stored book
+// must be closed; static drawing parts are not interactive objects.
+test('R11 book is closed on first frame; each spread has one multicolour print and real flip controls',async t=>{
+  const root=new T.Group(),targets=new Map(),release=[]
+  const ctx={root,sign(){return new T.Mesh(new T.PlaneGeometry(.04,.02),new T.MeshBasicMaterial())},
+    lighting:{},say(){},interact(m,fn){targets.set(m.name,fn)},onDispose(cb){release.push(cb)}}
+  const carry=createHomeCarry(ctx)
+  const book=createReadableBook(ctx,carry,{id:'ink',title:'雨水写生',home:[1,.8,0],
+    pages:[{art:'garden'},{art:'house'},{art:'city'},{art:'abstract'}]})
+  t.after(()=>release.forEach(fn=>fn()))
+  const open=root.getObjectByName('book-open-ink')
+  assert.equal(open.scale.x,0);assert.equal(root.getObjectByName('book-return-ink').scale.x,0)
+  await Promise.resolve()
+  assert.equal(open.visible,false);assert.equal(root.getObjectByName('book-return-ink').visible,false)
+  const materials=new Set()
+  for(let i=0;i<4;i++){
+    const sheet=root.getObjectByName('book-page-spread-ink-'+i)
+    const draws=sheet.children.filter(o=>o.name==='book-printed-illustration')
+    assert.equal(draws.length,1);const mesh=draws[0];materials.add(mesh.material)
+    assert.ok(mesh.geometry.attributes.color.count>30)
+    assert.ok(new Set(mesh.geometry.attributes.color.array).size>3)
+    assert.equal(sheet.visible,i===0)
+  }
+  assert.equal(materials.size,1)
+  const eye=new T.Vector3(0,1.5,.6),view={eye,direction:new T.Vector3(0,0,-1)}
+  book.update(null,.05,false,view);targets.get('book-cover-ink')();book.item.use()
+  assert.equal(open.visible,true);targets.get('book-right-ink')();assert.equal(book.page,1)
+  targets.get('book-left-ink')();assert.equal(book.page,0)
+  eye.x+=.35;book.update(null,.05,false,view);assert.equal(open.visible,false)
+  targets.get('book-return-ink')();assert.equal(carry.current,null)
+})
+
+test('R11 rigid joinery: exact merged bounds under a moving parent; distinct controls, material and transparent details stay separate', async()=>{
+ const {batchRepeatedDetails}=await import('./rigid-details.js')
+ const root=new T.Group(),leaf=new T.Group(),a=new T.MeshBasicMaterial(),b=new T.MeshBasicMaterial(),glass=new T.MeshBasicMaterial({transparent:true})
+ root.add(leaf);leaf.position.set(2,1,-1);leaf.rotation.y=.4
+ const add=(name,x,mat)=>{const m=new T.Mesh(new T.BoxGeometry(.08,.1,.12),mat);m.name=name;m.position.set(x,.53,0);m.rotation.y=x/2;leaf.add(m);return m}
+ const f=add('seam',-.33,a),g=add('seam',.40,a),other=add('seam',1.2,b),switchable=add('actual-handle',-.03,a),glass1=add('seam',-.8,glass),glass2=add('seam',-.9,glass)
+ const localBounds=nodes=>{const box=new T.Box3().makeEmpty();for(const n of nodes){n.updateMatrix();const pos=n.geometry.attributes.position;for(let i=0;i<pos.count;i++)box.expandByPoint(new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(n.matrix))}return box}
+ const bounds=localBounds([f,g]);batchRepeatedDetails(root,new Set(['seam']))
+ const merged=leaf.children.find(o=>o.name==='seam'&&o.material===a);assert.ok(merged)
+ const actual=localBounds([merged]);assert.ok(actual.min.distanceTo(bounds.min)<1e-6&&actual.max.distanceTo(bounds.max)<1e-6)
+ assert.equal(leaf.children.length,5);for(const object of [other,switchable,glass1,glass2])assert.equal(object.parent,leaf)
 })

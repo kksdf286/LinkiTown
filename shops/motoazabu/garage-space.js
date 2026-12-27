@@ -1,7 +1,7 @@
 // R2 dimensions are metres in hill-n2 local coordinates. The temporary
 // calibration volume is not the R3 vehicle. Mercedes' published data varies
 // by market; this conservative envelope includes the rear spare and mirrors.
-// See MOTOAZABU_PROGRESS.md R2 design references.
+// The R2 design references and survey are archived separately from production.
 export const GARAGE=Object.freeze({
   outerLeft:-5.95,left:-5.81,rearRight:-2.51,frontRight:-1.95,outerRight:-1.80,
   back:-4.02,jog:-1.80,front:2.10,apron:2.42,

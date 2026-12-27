@@ -205,5 +205,9 @@ test('机械原创声音：仅点击后创建，移动有音量，暂停/静音�
   motor.update(.8,.9,false);assert.ok(changes.includes(.048*.8*.9))
   motor.update(.8,.9,true);assert.ok(changes.slice(-3).includes(0))
   motor.update(0,1,false);assert.ok(changes.slice(-3).includes(0))
+  const stopped=changes.length
+  for(let i=0;i<900;i++)motor.update(0,i/900,i%2===0)
+  assert.equal(changes.length,stopped,'idle motor must not enqueue three automation points each frame')
+  motor.update(.2,1,false);assert.ok(changes.length>stopped,'real motion still updates')
   motor.dispose();assert.equal(context.state,'closed');assert.ok(nodes.every(x=>x.disposed))
 })

@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bake,makeSurfaces} from './night.js'
 import {createReadableBook} from './book.js'
+import {batchRepeatedDetails} from './rigid-details.js'
 const PI=Math.PI
 const C={oak:0xb18458,walnut:0x644c36,fabric:0xe1d7c7,back:0xe8decf,welt:0xc2b49c,sage:0x87917c,moss:0x718477,cinnamon:0xb59a79}
 function round(w,h,d,r=.08,n=2){return new RoundedBoxGeometry(w,h,d,n,Math.min(r,w*.46,h*.46,d*.46))}
@@ -190,6 +191,7 @@ export function createLounge(ctx,settings,change,carry){
  }
  lamp(1.734,.08,.278,'loungeLamp','客厅落地灯',1)
  lamp(6.58,.566,.126,'readingLamp','边桌阅读灯',.42)
+ batchRepeatedDetails(root,new Set(['blanket-fringe','lamp-shade-fine-rib','sofa-tapered-leg','armchair-dowel-leg','upholstery-piped-seam','individual-stitched-thread','sofa-arm-walnut-side','armchair-arm-post']))
  return {update(p,dt,resting,view){
    if(!resting)activeSeat=null
    for(const b of books)b.update(p,dt,resting,view)

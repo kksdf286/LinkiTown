@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {finishTile} from './night.js'
+import {batchRepeatedDetails} from './rigid-details.js'
 
 export const ENTRY=Object.freeze({z:-.57,width:1.72,bottom:.067,top:2.46,track:.86})
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
@@ -233,6 +234,8 @@ export function createEntrance(ctx,settings,change,carry){
  ctx.interact(umbrellaHook,()=>{if(carry.take(umbrellaItem)){one.visible=false;ctx.say('拿起了折伞。点击伞架可以归还。')}else ctx.say('请先放回手里的物品。')},2.3)
  ctx.interact(base,()=>{if(carry.release(umbrellaItem)){one.visible=true;ctx.say('将折伞放回接水架。')}else ctx.say('玄关接水伞架。')},2.3)
  ctx.onDispose(()=>hand.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}}))
+ const repeated=new Set(['entry-mat-rib','entry-pocket-black-jamb','entry-vestibule-end-jamb','entry-leaf-vertical-stile','entry-leaf-end-rail','entry-handle-bracket','entry-leaf-compression-seal','shoe-door-grain-seam','shoe-cabinet-shelf','shoe-lace','umbrella-folded-seam','umbrella-stand-rail'])
+ batchRepeatedDetails(root,repeated);batchRepeatedDetails(hand,repeated)
  return {
    get openness(){return progress},get locked(){return settings.entryLocked},
    update(p,dt,muted=false){

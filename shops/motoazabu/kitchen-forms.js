@@ -89,10 +89,11 @@ export function kitchenForms(ctx){
     // Independent color per vessel: black coffee never recolors the saucer.
     liquid.material=liquid.material.clone();liquid.name='coffee-surface'
     const foam=lathe(g,0,0,0,[[.028,0],[.048,.0002]],0xe9d4ad,'ceramic',24);foam.name='latte-crema'
+    const milkTint=new T.Color(0xc4a077)
     const set=(amount,ratio=0)=>{
       const f=Math.max(0,Math.min(1,amount))
       liquid.visible=f>.001;liquid.position.y=.021+f*.069;liquid.scale.x=liquid.scale.z=.77+.23*f
-      liquid.material.color.setHex(0x472820).lerp(new T.Color(0xc4a077),ratio)
+      liquid.material.color.setHex(0x472820).lerp(milkTint,ratio)
       foam.visible=f>.01&&ratio>.55;foam.position.y=liquid.position.y+.0017;foam.scale.x=foam.scale.z=.76+.24*f
     }
     set(0);return {g,body,set}
