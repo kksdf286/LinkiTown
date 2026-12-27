@@ -18,15 +18,15 @@ function fixture(t){
  }
  const step=(n=1)=>{for(let i=0;i<n;i++)frame()}
  const seed=(X,Z,Y=.07)=>{x=X;z=Z;y=Y;step(2)}
- const obj=n=>targets.get(n)??shop.root.getObjectByName(n)
- const pick=(n,trigger=true)=>{
+ const obj=n=>{if(targets.has(n))return targets.get(n);let mesh=null;shop.root.traverse(o=>{if(!mesh&&o.isMesh&&o.name===n)mesh=o});return mesh??shop.root.getObjectByName(n)}
+ const pick=(n,trigger=true,offset=[0,0,0])=>{
    const m=obj(n);assert.ok(m,'target missing '+n)
    camera.position.copy(shop.restView?.eye??new T.Vector3(x,y+1.575+SIDEWALK,z))
-   camera.lookAt(new T.Box3().setFromObject(m).getCenter(new T.Vector3()));camera.updateMatrixWorld(true)
+   camera.lookAt(new T.Box3().setFromObject(m).getCenter(new T.Vector3()).add(new T.Vector3(...offset)));camera.updateMatrixWorld(true)
    const hit=shop.pick(camera);if(hit?.obj?.children?.[0]===m){if(trigger)hit.use();return true}
    return false
  }
- const click=n=>assert.ok(pick(n),'raycast '+n)
+ const click=(n,o)=>assert.ok(pick(n,true,o),'raycast '+n)
  return {shop,seed,step,click,pick,obj,lines,feet,camera}
 }
 test('R5 real recessed automatic entry, two-side lock, sensor, threshold anti-pinch and upstairs release',async t=>{
@@ -134,4 +134,26 @@ test('R5–R7 integrated mounted shop: coffee, real books and tea share the same
  f.seed(4.45,-1.33);f.click('drink-spot-living');assert.equal(f.shop.heldItem,tea)
  for(let i=0;i<2;i++){tea.use();f.step(25)}
  f.seed(5.27,-4.17,3.394);f.click('r7-rest-zabuton-west');f.click('r7-tea-cup');assert.equal(f.shop.heldItem,null)
+})
+
+
+// The final three-stage version still has exactly one shared carrying owner.
+// Test real physical targets in all four functional zones, never manufacture
+// a dummy cup/laundry or call their internal state setters.
+test('R8–R10 integration: wet laundry, original book and roof coffee cannot steal each other; return the identical items',async t=>{
+ const f=fixture(t);await io()
+ f.seed(3.75,-4.17);f.click('r6-mug');f.step(18);f.click('r6-gooseneck-kettle');f.step(75);f.click('r6-mug')
+ const coffee=f.shop.heldItem;assert.equal(coffee.id,'r6-coffee')
+ f.seed(4.18,-1.20,6.545);f.click('r9-seat-roof-west',[.14,0,.10]);assert.ok(f.shop.restView)
+ f.click('drink-spot-roof');assert.equal(f.shop.heldItem,null);assert.ok(coffee.tableModel.visible);f.shop.stand()
+ f.seed(4.45,-1.33);f.click('book-cover-living-house');const book=f.shop.heldItem;assert.equal(book.id,'book-living-house')
+ f.seed(19.31,-3.48,.094);f.click('r8-lower-basket');assert.equal(f.shop.heldItem,book,'basket cannot replace a book')
+ f.seed(4.45,-1.33);f.click('book-return-living-house');assert.equal(f.shop.heldItem,null)
+ f.seed(19.31,-3.48,.094);f.click('r8-lower-basket');const laundry=f.shop.heldItem;assert.equal(laundry.id,'r8-linen-load')
+ f.seed(4.18,-1.20,6.545);f.click('r9-seat-roof-west',[.14,0,.10]);f.click('drink-spot-roof');assert.equal(f.shop.heldItem,laundry);assert.ok(coffee.tableModel.visible);f.shop.stand()
+ f.seed(19.31,-3.48,.094);f.click('r8-lower-basket');assert.equal(f.shop.heldItem,null)
+ f.click('r8-lower-basket');assert.equal(f.shop.heldItem,laundry);f.click('r8-lower-basket');assert.equal(f.shop.heldItem,null)
+ f.seed(5.75,-1.20,6.545);f.click('r9-seat-roof-east',[.14,0,.10]);f.click('drink-spot-roof');assert.equal(f.shop.heldItem,coffee);assert.ok(!coffee.tableModel.visible)
+ for(let i=0;i<3;i++){coffee.use();f.step(25)}
+ f.shop.stand();f.seed(4.40,-4.13);f.click('r6-wash-saucer');f.step(25);assert.equal(f.shop.heldItem,null)
 })

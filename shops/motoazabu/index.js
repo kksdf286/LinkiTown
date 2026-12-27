@@ -1,4 +1,4 @@
-import {living} from './life.js'
+import {living,WET_DEFAULTS} from './life.js'
 import {house} from './house.js'
 import {contacts} from './night.js'
 import {createCourtyardDoor} from './courtyard-door.js'
@@ -13,7 +13,7 @@ import {createGarden,isGardenOutdoor,isRoofOutdoor} from './garden.js'
 
 // All coordinates are local to hill-n2. The town owns transforms, movement and audio.
 export function createShop(ctx){
-  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false,garageClosed:true,entryLocked:false,loungeLamp:true,readingLamp:true,...BEDROOM_DEFAULTS}
+  const settings={living:true,bedside:true,vanity:true,bowLit:true,closed:false,curtains:false,garageClosed:true,entryLocked:false,loungeLamp:true,readingLamp:true,...BEDROOM_DEFAULTS,...WET_DEFAULTS}
   const changed=new Set()
   let warned=false
   function fail(){
@@ -42,12 +42,6 @@ export function createShop(ctx){
   ctx.sign(title,0,2.798,2.127,1.71,.200,ink)
   ctx.sign(note,0,2.644,2.127,1.80,.100,ink)
   ctx.interact(plaque,()=>ctx.say(title+note),3.5)
-  function target(x,y,z,w,h,d,action,range=2.35){
-    const mesh=ctx.box(x,y,z,w,h,d,0xffffff,{opacity:0})
-    ctx.interact(mesh,action,range)
-  }
-  const rest=(eye,look)=>()=>ctx.rest(eye,look)
-
   // One controller owns the four sashes, physical segments and settling.
   // An immediate command wins over a late storage read, while only the
   // fully settled target is written to the existing home@1 record.
@@ -65,7 +59,7 @@ export function createShop(ctx){
   const kitchen=createKitchen(ctx,settings,change,carry)
   const rooms=createBedrooms(ctx,settings,change,carry)
   const garden=createGarden(ctx,settings,carry)
-  const life=living(ctx,settings,change,target,rest)
+  const life=living(ctx,settings,change,carry)
   // The shared fixed-furniture penumbra is baked after modular furniture.
   // Split upper-floor panels around the stair/atrium; never shadow the void.
   ctx.lighting?.floorShadow?.(.076,[-2.35,-5.45,7.3,.85])
@@ -97,7 +91,7 @@ export function createShop(ctx){
       kitchen.update(p,dt,resting,view,muted)
       rooms.update(p,dt,resting,view)
       garden.update(p,dt,resting,view)
-      life.update(p,dt)
+      life.update(p,dt,resting,view,muted)
       const next=Math.max(0,Math.min(1,width+(settings.curtains?1:-1)*dt*1.65))
       if(next!==width){width=next;model.curtainWidth(width)}
       const terraceRoof=!!p&&p.y>=6.49

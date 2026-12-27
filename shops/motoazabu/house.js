@@ -331,7 +331,7 @@ export function house(ctx,settings) {
   rect(-2.38,-1.94,-.70,-1.82,.06,3.12,trim)
   rect(-.81,-4.02,-.70,-3.59,.06,3.12,trim)
   rect(-.81,-2.59,-.70,-1.94,.06,3.12,trim)
-  wetRooms({T,b,round,cyl,beam,shape,tube,hit,lamp})
+  wetRooms({T,b,round,cyl,beam,shape,tube,hit,lamp,hide:fn=>{suppress=true;try{fn()}finally{suppress=false}}})
   suppress=true;solid(-1.525,.306,-.45,.45,.49,2.14,oak);suppress=false
   for(let k=0;k<23;k++)b(-1.765,1.75,-1.69+k*.108,.062,2.38,.049,oak)
   suppress=true;plant(-1.46,.56,-1.19,.176);suppress=false
