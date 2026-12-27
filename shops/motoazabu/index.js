@@ -1,6 +1,7 @@
 import {living} from './life.js'
 import {house} from './house.js'
 import {contacts} from './night.js'
+import {createCourtyardDoor} from './courtyard-door.js'
 
 // All coordinates are local to hill-n2. The town owns transforms, movement and audio.
 export function createShop(ctx){
@@ -55,17 +56,15 @@ export function createShop(ctx){
     ctx.say(settings.bowLit?'开了阅读灯。':'关了灯，窗玻璃里映出街灯。')
   },2.2)
 
-  // Guard the full track using the town's live player check. Never move a static collider.
-  const gate=ctx.gate(7.33,-1.35,.10,3.2)
+  // One controller owns the four sashes, physical segments and settling.
+  // An immediate command wins over a late storage read, while only the
+  // fully settled target is written to the existing home@1 record.
+  const door=createCourtyardDoor(ctx,{
+    onCommand:()=>changed.add('closed'),
+    onSettled:closed=>change('closed',closed)
+  })
   const life=living(ctx,settings,change,target,rest)
   let width=0
-  target(7.33,1.19,.322,.23,.41,.124,()=>{
-    const closed=!settings.closed
-    if(!gate(closed)){ctx.say('请先站到门轨外侧。');return}
-    change('closed',closed)
-    model.door(closed?1:0)
-    ctx.say(closed?'庭门已合上，北侧回廊仍然通行。':'枫庭的门打开了。')
-  },2.75)
 
   // User input wins if the storage backend responds after the first interaction.
   ctx.storage.read('home',1).then(data=>{
@@ -73,10 +72,7 @@ export function createShop(ctx){
     for(const key of Object.keys(settings)){
       if(!changed.has(key)&&typeof data[key]==='boolean')settings[key]=data[key]
     }
-    if(!changed.has('closed')){
-      if(!gate(settings.closed))settings.closed=false
-      model.door(settings.closed?1:0)
-    }
+    if(!changed.has('closed'))door.restore(settings.closed)
     applyLamp()
     width=Number(settings.curtains)
     model.curtainWidth(width)
@@ -87,13 +83,22 @@ export function createShop(ctx){
     rainIsolation:0,
     get heldItem(){return life.heldItem},
     update({player:p,inside,dt}){
-      const closed=settings.closed
+      door.update(p,dt)
       life.update(p,dt)
       const next=Math.max(0,Math.min(1,width+(settings.curtains?1:-1)*dt*1.65))
       if(next!==width){width=next;model.curtainWidth(width)}
       const outside=!inside||!p||p.y>=6.48||
-        (p.y<3.2&&((p.x>=7.33&&p.x<=12.48&&p.z> -3.8)||(p.x< -2.51&&p.z> -3.32)||p.z>1))
-      this.rainIsolation=outside ? 0 : p.x>12.48 ? .64 : closed ? .56 : .29
+        (p.y<3.2&&((p.x< -2.51&&p.z> -3.32)||p.z>1))
+      // Use actual sash progress, not a requested endpoint. The air gap
+      // is outdoors; softly transition at the track without altering the
+      // isolated east suite or the upper storey as the ground door moves.
+      const room=.29+.27*door.closure
+      let isolation=p?.x>12.48?.64:p?.y>=3.2?.56:room
+      if(p&&p.y<3.2&&p.x>7.10&&p.x<=12.48&&p.z> -3.8){
+        const t=Math.max(0,Math.min(1,(p.x-7.10)/.39))
+        isolation=room*(1-t*t*(3-2*t))
+      }
+      this.rainIsolation=outside ? 0 : isolation
       if(!inside){greeted=false;return}
       if(!greeted&&Math.abs(p.x)<1&&p.z<.85&&p.z>-.7&&p.y<1){
         ctx.say('右边是客厅。按 E 拉窗帘、用手冲壶，或转动卫浴门旁的铜锁。')

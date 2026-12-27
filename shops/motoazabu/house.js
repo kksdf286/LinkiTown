@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bake,makeSurfaces} from './night.js'
 
 // The floor, rails and openings register their solids at the point of construction.
-// Only the moving garden door uses a 2D gate. All other geometry is height-aware.
+// The courtyard sliding threshold is mounted independently in courtyard-door.js.
 export function house(ctx,settings) {
   const {root}=ctx
   const material=makeSurfaces(ctx.weather,settings,ctx.lighting)
@@ -15,7 +15,7 @@ export function house(ctx,settings) {
   let seed=54321
   const rnd=()=>((seed=Math.imul(16807,seed)>>>0)/4294967296), pick=a=>a[Math.floor(rnd()*a.length)]
   const drapes=[]
-  const bins=new Map(),doors=[]
+  const bins=new Map()
   const fixed=new T.Group()
   fixed.name='motoazabu'
   root.add(fixed)
@@ -54,7 +54,7 @@ export function house(ctx,settings) {
     }
     g.setAttribute('uv',new T.BufferAttribute(uv,2))
     g.setAttribute('color',new T.BufferAttribute(rgb,3))
-    const parent=doors.includes(layer)||drapes.includes(layer)?layer:detail||kind==='rib'?close:fixed
+    const parent=drapes.includes(layer)?layer:detail||kind==='rib'?close:fixed
     const group=kind==='light'||kind==='paper'||kind==='rib'?'light':
       kind==='glass'||kind==='silk'||kind==='wood'||kind==='stone'?kind:
       kind==='cloth'||kind==='rug'?'cloth':
@@ -464,25 +464,9 @@ export function house(ctx,settings) {
   for(const z of [-5.405,.802])b(3.681,.137,z,7.31,.127,.036,trim)
 
   detail=false
-  const panel=(x,y,z,w,h,d,c,g=false)=>b(x,y,z,w,h,d,c,0,g?'glass':'iron')
-  const mainLayer=layer
-  for(let i=0;i<4;i++){
-    level('door'+i)
-    layer.userData.moving=true
-    doors.push(layer)
-    let x=7.21+i*.063
-    panel(x,1.474,0,.012,2.80,.78,0x98acb5,true)
-    for(let sign of [-1,1]){
-      panel(x,1.474,sign*.395,.046,2.815,.033,dark)
-      panel(x,1.474+sign*1.38,0,.048,.052,.83,dark)
-    }
-    if(i===3)b(x-.047,1.184,.334,.048,.449,.029,brass)
-  }
-  layer=mainLayer
-  for(let i=0;i<4;i++)b(7.21+i*.063,.077,-1.735,.025,.009,4.08,dark)
-  b(7.31,1.19,.324,.14,.38,.077,oak)
-  for(let y of [1.02,1.36])b(7.31,y,.324,.154,.026,.09,brass)
-
+  // Preserve the seeded decoration/tree sequence after removing the old
+  // courtyard door: its 28 boxes each consumed two UV random samples.
+  for(let i=0;i<56;i++)rnd()
   slot(7.33,.564,1.48,.624,2.84,true)
   solid(7.33,3.005,-1.42,.145,.23,4.62,trim)
   rect(7.4,-5.6,12.4,-3.77,0,.06,floor)
@@ -1106,8 +1090,6 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
     parent.add(m)
     for(let x of geos)x.dispose()
   }
-  function door(value){doors.forEach((p,i)=>p.position.z=-3.35+(.80+i*.8)*value)}
-  door(0)
   function curtainWidth(open){
     const scale=1-.864*open
     drapes.forEach((part,i)=>{
@@ -1115,5 +1097,5 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
       part.position.x=(1-scale)*(i?7.37:1.85)
     })
   }
-  return {door,curtainWidth}
+  return {curtainWidth}
 }
