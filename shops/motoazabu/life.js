@@ -188,13 +188,15 @@ export function living(ctx,settings,change,carry){
   function shower(id,x,y,z,landingY,control){
     const g=group(root,x,y,z,'r8-'+id+'-shower')
     let on=false,remain=0
-    const jets=[]
+    // The existing engine regression identifies live shower geometry by this
+    // semantic group; keep the actual moving jets and splash together.
+    const spray=group(g,0,0,0,'spray'),jets=[]
     for(let i=0;i<13;i++){
       const a=i*2.4,r=.017+.006*i,x0=r*Math.cos(a),z0=r*Math.sin(a)
-      const p=water(g,new T.CylinderGeometry(.0018,.0028,y-landingY,5),x0,-(y-landingY)/2,z0,.42)
+      const p=water(spray,new T.CylinderGeometry(.0018,.0028,y-landingY,5),x0,-(y-landingY)/2,z0,.42)
       p.rotation.z=.014*Math.cos(a);p.rotation.x=.014*Math.sin(a);jets.push(p)
     }
-    const splash=band(g,0,landingY-y+.013,0,.096,.003,0xc9e1db);splash.rotation.x=-Math.PI/2;splash.material=splash.material.clone();splash.material.transparent=true;splash.material.depthWrite=false
+    const splash=band(spray,0,landingY-y+.013,0,.096,.003,0xc9e1db);splash.rotation.x=-Math.PI/2;splash.material=splash.material.clone();splash.material.transparent=true;splash.material.depthWrite=false
     const faucet=box(root,...control,.235,.067,.084,W.brass,'metal',.014)
     bind(faucet,id+'-shower-control',()=>{on=!on;remain=on?18:0;if(on)sound.play('water');ctx.say(on?'花洒已打开。':'花洒已关闭。')},[.05,.04,.048],()=>true,2.55)
     g.visible=false

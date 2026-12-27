@@ -46,8 +46,9 @@ export function bake(g,kind){
       c.setXYZ(i,t,t*.756,t*.503)
       continue
     }
-    if(kind==='glass'){
-      c.setXYZ(i,.17+.08*ny,.246+.12*ny,.35+.13*ny)
+    if(kind==='glass'||kind==='interiorGlass'){
+      if(kind==='interiorGlass')c.setXYZ(i,.27+.055*ny,.31+.065*ny,.30+.065*ny)
+      else c.setXYZ(i,.17+.08*ny,.246+.12*ny,.35+.13*ny)
       continue
     }
     const facing=.073+Math.max(0,ny*.052+nz*.047-nx*.024)
@@ -120,11 +121,11 @@ export function makeSurfaces(weather,settings,lighting){
   const cache=new Map()
   return kind=>{
     if(cache.has(kind))return cache.get(kind)
-    const transparent=kind==='glass'||kind==='silk'
+    const transparent=kind==='glass'||kind==='interiorGlass'||kind==='silk'
     const texture=['wood','cloth','rug','stone','plaster','ceramic'].includes(kind)?finishTile(settings,kind):null
     const m=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,
       map:texture,transparent,depthWrite:!transparent,
-      opacity:kind==='glass'?.105:kind==='silk'?.65:1})
+      opacity:kind==='glass'?.105:kind==='interiorGlass'?.095:kind==='silk'?.65:1})
     m.forceSinglePass=true
     {
       m.onBeforeCompile=shader=>{
@@ -163,8 +164,14 @@ export function makeSurfaces(weather,settings,lighting){
             power=mix(.47,1.,upperMirror);
           vColor.rgb=mix(vColor.rgb*power,sunlit*mix(power,1.,.8),houseDay);
         `)
+        // Indoor shower screens are not external weather panes. Retain a
+        // gentle viewing-angle highlight without the host's external rain map.
+        if(kind==='interiorGlass'){
+          shader.vertexShader='varying vec3 vIndoorPaneN,vIndoorPaneV;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vIndoorPaneN=normalize(normalMatrix*normal);vIndoorPaneV=-mvPosition.xyz;')
+          shader.fragmentShader='varying vec3 vIndoorPaneN,vIndoorPaneV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`float grazing=pow(1.-abs(dot(normalize(vIndoorPaneN),normalize(vIndoorPaneV))),3.1);\n outgoingLight=mix(outgoingLight,vec3(.39,.44,.42),grazing*.30);diffuseColor.a=min(.24,diffuseColor.a+grazing*.11);\n #include <opaque_fragment>`)
+        }
       }
-      m.customProgramCacheKey=()=>'motoazabu-daylight-room-v3'
+      m.customProgramCacheKey=()=>'motoazabu-daylight-room-v3-'+kind
       if(kind==='glass')lighting?.finish?.(m,'glass')
       const type={wood:'wood',cloth:'fabric',rug:'fabric',stone:'stone',solid:'paint',plaster:'paint',
         paint:'paint',metal:'iron',iron:'iron',ceramic:'lacquer'}[kind]

@@ -60,7 +60,7 @@ export function house(ctx,settings) {
     g.setAttribute('color',new T.BufferAttribute(rgb,3))
     const parent=drapes.includes(layer)?layer:detail||kind==='rib'?close:fixed
     const group=kind==='light'||kind==='paper'||kind==='rib'?'light':
-      kind==='glass'||kind==='silk'||kind==='wood'||kind==='stone'||kind==='ceramic'||kind==='plaster'?kind:
+      kind==='glass'||kind==='interiorGlass'||kind==='silk'||kind==='wood'||kind==='stone'||kind==='ceramic'||kind==='plaster'?kind:
       kind==='cloth'||kind==='rug'?kind:
       kind==='metal'||kind==='iron'?metalBatch:'solid'
     bake(g,kind)
@@ -651,8 +651,8 @@ export function house(ctx,settings) {
   // R7 reading shelf and independent lamps.
   rect(-2.07,-2.58,.04,.86,3.3,3.324,stone)
   solid(-.45,3.39,.051,.89,.132,1.38,linen)
-  b(-.96,4.38,.148,.035,2.11,1.39,glass,0,'glass');hit(-.96,4.38,.148,.035,2.11,1.39,true)
-  b(-1.04,4.83,.759,1.55,2.11,.036,cream,0,'glass')
+  b(-.96,4.38,.148,.035,2.11,1.39,glass,0,'interiorGlass');hit(-.96,4.38,.148,.035,2.11,1.39,true)
+  b(-1.04,4.83,.759,1.55,2.11,.036,cream,0,'interiorGlass')
   detail=false
   rect(3.80,-5.46,3.92,-4.99,3.30,6.36,trim)
   rect(3.80,-3.41,4.60,-3.29,3.30,6.36,trim)
@@ -986,7 +986,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   }
   for(const {parent,geos,kind} of bins.values()){
     const g=mergeGeometries(geos,false)
-    if(kind!=='iron'&&kind!=='ceramic')g.deleteAttribute('normal')
+    if(kind!=='iron'&&kind!=='ceramic'&&kind!=='interiorGlass')g.deleteAttribute('normal')
     const m=new T.Mesh(g,material(kind))
     if(kind==='light'||kind==='paper'||kind==='rib')m.userData.townShadow={cast:false}
     m.name=kind

@@ -51,7 +51,8 @@ export function privacyDoors(ctx,f,root){
       box(fixed,d*(w/2-.016),h/2,0,.012,h-.04,.043,W.ink)
     }
     pack(fixed)
-    const leaves=[]
+    // Preserve the engine's established dynamic-shadow semantic anchor.
+    const panels=group(pivot,0,0,0,'panels'),leaves=[]
     let v=0,desired=0,locked=false,p=null,armed=new Set()
     const cells=[]
     for(let a=-w/2;a<w/2-1e-7;a+=.085){
@@ -76,7 +77,7 @@ export function privacyDoors(ctx,f,root){
       return end*(1-t)+start*t
     }
     for(let i=0;i<count;i++){
-      const g=group(pivot,0,0,(i-(count-1)/2)*.057,'r8-'+id+'-leaf-'+i)
+      const g=group(panels,0,0,(i-(count-1)/2)*.057,'r8-'+id+'-leaf-'+i)
       const rigid=group(g)
       box(rigid,0,h/2,0,leafW,h-.032,.045,W.wood,'wood',.008)
       for(let j=0;j<Math.ceil(leafW/.085);j++){

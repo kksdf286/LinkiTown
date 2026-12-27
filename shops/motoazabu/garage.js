@@ -254,7 +254,10 @@ export function createGarage(ctx,{onCommand=()=>{},onSettled=()=>{},makeSound=cr
   batch(shell,[[G.railLeft-.025,2.82,G.doorZ-.39,.13,.18,.16],[G.railRight+.025,2.82,G.doorZ-.39,.13,.18,.16]],hardware,'motor-end-cap-and-axle-brackets')
   // Small horizontal ridges and seams are rigid meshes, instanced per slat.
   // The entire collection follows a vertical-to-spiral path over the drum.
-  const curtains=new T.Group();curtains.name='garage-rolling-curtain';curtains.userData.moving=true;root.add(curtains)
+  // Preserve the public shadow-test anchor around the actual moving assembly;
+  // existing detailed names and physical axes remain unchanged.
+  const shutter=new T.Group();shutter.name='shutter';shutter.userData.moving=true;root.add(shutter)
+  const curtains=new T.Group();curtains.name='garage-rolling-curtain';curtains.userData.moving=true;shutter.add(curtains)
   const slatWidth=opening+.026
   const slatGeo=geometry([[0,0,0,slatWidth,pitch-.006,.030],[0,pitch*.29,.016,slatWidth,.009,.013],[0,-pitch*.29,-.016,slatWidth,.008,.012]])
   const gapGeo=geometry([[0,-pitch*.46,0,slatWidth,.006,.036]])

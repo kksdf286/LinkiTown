@@ -161,11 +161,12 @@ export function laundry(ctx,f,root,carry,sound){
     }
     bind(handle,key+'-handle',toggleDoor,[.055,.087,.04],()=>true,2.45)
     bind(ring,key+'-rim',toggleDoor,[.03,.04,.04],()=>opened<.09,2.35)
-    const cavity=f.mesh(groupRoot,new T.CircleGeometry(.210,36).rotateY(-Math.PI/2),0x728580,-.025,0,0,'metal')
-    cavity.material=cavity.material.clone();cavity.material.transparent=true;cavity.material.opacity=0;cavity.material.depthWrite=false
-    // Target bounds exactly the real open drum mouth; cannot select through
-    // glass/cabinet, and visible porthole surfaces are not duplicated.
-    bind(cavity,key+'-drum',loadDoor,[.038,.01,.01],()=>opened>.82&&mode!=='running'&&!!p&&p.y<2.35&&p.x<front-.025,2.3)
+    const cavity=f.mesh(groupRoot,new T.RingGeometry(.208,.249,48).rotateY(-Math.PI/2),0x46524d,-.032,0,0,'metal')
+    // The actual dark rubber mouth is a single selectable surface. Its
+    // local tolerant opening includes the inside of the ring (a click on
+    // the visible bundle/drum interior is a click on this same cavity).
+    // No target is offered through the closed hatch or from the rear.
+    bind(cavity,key+'-drum',loadDoor,[.062,.019,.019],()=>opened>.82&&mode!=='running'&&!!p&&p.y<2.35&&p.x<front-.025,2.55)
     bind(start,key+'-start',startStop,[.036,.045,.03])
     bind(control,key+'-program',startStop,[.03,.042,.038])
     machines.push({key,occupied:occupy,update(dt){

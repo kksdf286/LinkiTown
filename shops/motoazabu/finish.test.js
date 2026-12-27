@@ -34,6 +34,7 @@ test('R10 finish families are distinct finite linear shared tiles, opaque materi
  for(const tile of tiles){assert.ok([128,256].includes(tile.image.width));assert.equal(tile.image.height,tile.image.width);assert.ok(tile.generateMipmaps);assert.ok(tile.image.data.every(Number.isFinite));assert.equal(tile.wrapS,T.RepeatWrapping)}
  assert.notDeepEqual(tiles[0].image.data,tiles[3].image.data)
  const glass=m('glass');assert.equal(glass.transparent,true);assert.equal(glass.depthWrite,false);assert.ok(glass.opacity<=.12)
+ const indoor=m('interiorGlass');assert.notEqual(indoor,glass);assert.equal(indoor.depthWrite,false);assert.ok(indoor.opacity<=.12)
  const g=new T.BoxGeometry(1,1,1).translate(4,1,-2);g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(.5),3));bake(g,'ceramic');assert.ok(g.attributes.color.array.every(Number.isFinite));assert.equal(g.attributes.sunlit.count,g.attributes.position.count)
 })
 
