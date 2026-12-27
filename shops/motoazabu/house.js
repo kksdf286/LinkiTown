@@ -1,3 +1,4 @@
+import {BEDS,sleepDetails} from './sleep-details.js'
 import {wetRooms} from './wet.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -116,11 +117,14 @@ export function house(ctx,settings) {
     }
     g.computeVertexNormals();g.rotateX(rx).rotateZ(rz);shape(g,x,y,z,c,ry,'cloth')
   }
-  function grid(nx,ny,fn,c,k){
+  function grid(nx,ny,fn,c,k,up=false){
     let p=[],ix=[]
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
       p.push(...fn(i/nx,j/ny))
-      if(i<nx&&j<ny){let u=i+j*(nx+1);ix.push(u,u+1,u+1+nx,u+1,u+2+nx,u+1+nx)}
+      if(i<nx&&j<ny){let u=i+j*(nx+1)
+        if(up)ix.push(u,u+1+nx,u+1,u+1,u+1+nx,u+2+nx)
+        else ix.push(u,u+1,u+1+nx,u+1,u+2+nx,u+1+nx)
+      }
     }
     let g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals()
@@ -129,11 +133,6 @@ export function house(ctx,settings) {
   function curtain(a,e,z,y,Y){
     grid(190,4,(u,t)=>[a+u*(e-a),y+t*(Y-y)+.011*Math.cos(u*183)*(1-t),z+.051*Math.sin(u*244+.47*Math.sin(u*29)+.68*t)+.022*Math.cos(u*75+t)],0xf3eddd,'silk')
   }
-  function bowCurtain(R,cz,angle){
-    grid(215,5,(u,t)=>{const a=(u*2-1)*angle,r=R-.18+.054*Math.sin(266*u+.6*t+.74*Math.sin(u*44));return [4.6+r*Math.sin(a),4.004+t*1.91,cz+r*Math.cos(a)]},0xeee3d0,'silk')
-    for(let j=0;j<=4;j++){let a=(j/2-1)*angle;b(4.6+R*Math.sin(a),4.96,cz+R*Math.cos(a),.056,1.91,.09,dark,a)}
-  }
-
   const slot=(x,z,y,width,h,side=false)=>{
     const piece=(u,v,w,t,d,c,k)=>b(x+(side?0:u),v,z+(side?u:0),side?d:w,t,side?w:d,c,0,k)
     piece(0,y,width,h,.036,glass,'glass')
@@ -204,16 +203,16 @@ export function house(ctx,settings) {
   }
   function bed(x,z,Y,w){
     hit(x,Y+.22,z,w+.075,.44,2.08,true)
-    round(x,Y+.145,z,w+.082,.203,2.09,.034,oak,'wood')
+    round(x,Y+.165,z,w+.082,.155,2.09,.027,oak,'wood')
     round(x,Y+.325,z,w,.217,2.04,.064,cream,'cloth')
-    for(let j of [-1,1])cloth(x+j*w*.228,Y+.499,z-.694,w*.435,.158,.507,0xf3eddf,j*.032,-.085,0,.083,.008)
+    for(let j of (w<1.5?[0]:[-1,1]))cloth(x+j*w*.228,Y+.505,z-.694,w<1.5?.73:w*.435,.163,.507,0xf3eddf,j*.038,-.085,.015*j,.083,.008)
     const W=w+.036
     grid(30,17,(u,v)=>{
       const q=u*2-1,t=v*1.49-.414
       let dr=Math.pow(Math.abs(q),16),end=v**24
       return [x+q*(W*.5+.06)-q*dr*.036,Y+.506+.061*Math.exp(-v*11)-dr*.206-end*.214+.009*Math.cos(t*17+q*5)+.013*Math.sin(q*17+t*3.3)+.014*Math.sin(31*q+Math.sin(t*3)*2)*(.12+Math.abs(q)),z+t-.041*end+.019*Math.sin(q*7)]
-    },0xf4f0e7,'cloth')
-    grid(24,6,(u,v)=>{let q=u*2-1,d=Math.abs(q)**15;return [x+q*(W/2+.068)-q*d*.022,Y+.562-d*.301+.014*Math.sin(q*19+v)+.007*Math.cos(v*8+q*7),z+.364+v*.443+.017*Math.sin(q*5)]},0x969c87,'rug')
+    },0xf4f0e7,'cloth',true)
+    grid(24,6,(u,v)=>{let q=u*2-1,d=Math.abs(q)**15;return [x+q*(W/2+.068)-q*d*.022,Y+.562-d*.301+.014*Math.sin(q*19+v)+.007*Math.cos(v*8+q*7),z+.364+v*.443+.017*Math.sin(q*5)]},BEDS.find(spec=>spec.x===x)?.runner??0x969c87,'rug',true)
   }
   function globe(x,y,z,r,stretch,top){
     cyl(x,(top+y)/2,z,.0065,top-y,0x393633)
@@ -476,8 +475,8 @@ export function house(ctx,settings) {
   solid(19.69,.52,-5.025,2.9,.88,.75,linen)
 
   rect(18.12,-2.42,19.13,-2.32,.06,3.02,trim);rect(20.22,-2.42,21.26,-2.32,.06,3.02,trim)
-  solid(14.91,1.38,-5.09,2.62,2.62,.64,linen)
-  for(let i=0;i<4;i++)b(13.75+i*.65,1.4,-4.76,.024,2.54,.046,oak)
+  // R7: hollow storage with real hanging garments replaces the opaque block.
+  hit(14.91,1.38,-5.09,2.62,2.62,.64,true)
 
   // A quiet suite. The return screen conceals the bed from the end of the gallery.
   solid(14.85,1.27,-2.66,3.34,2.42,.125,oak)
@@ -485,9 +484,7 @@ export function house(ctx,settings) {
   b(14.85,.097,-1.116,3.31,.044,2.72,0xcabea9)
   bed(14.87,-1.478,.11,2.03)
   for(const x of [13.55,16.19]){
-    solid(x,.318,-2.146,.49,.46,.54,oak)
-    cyl(x,.732,-2.146,.022,.385,slate)
-    cyl(x,.97,-2.146,.161,.267,gold,'light')
+    hit(x,.318,-2.146,.49,.46,.54,true)
   }
   solid(17.51,.45,-.85,.60,.74,1.89,oak)
   plant(17.52,.85,-.35,.14)
@@ -690,7 +687,7 @@ export function house(ctx,settings) {
     hit(x,5.17,1+d-.074,.14,2.28,.15,true)
   }
   arc(3.55,.94,.19,wall);arc(3.19,.16,.25,trim)
-  arc(4.95,1.90,.025,glass,36,"glass",-.048);bowCurtain(R,cz,angle);
+  arc(4.95,1.90,.025,glass,36,"glass",-.048) // R7 twin drapes follow this arc.
   for(let y of [4.02,5.91])arc(y,.086,.127,dark)
   arc(6.185,.485,.19,wall)
   rear(3.3,6.36)
@@ -711,10 +708,7 @@ export function house(ctx,settings) {
   bed(-4.48,-1.35,3.3,1.44)
   solid(-3.69,3.7,.529,2.5,.76,.56,floor)
   b(-4.1,4.121,.46,.51,.066,.31,0x637d73)
-  cyl(-2.71,4.38,.46,.025,.55,dark)
-  cyl(-2.71,4.61,.46,.16,.166,gold,'light')
-  for(let j=0;j<4;j++)b(-5.234,4.55+.35*j,-1.12,.41,.052,2.55,oak)
-  for(let j=0;j<11;j++)b(-5.21,4.698,-2.19+j*.123,.26,.241,.091,[linen,slate,0xb47855][j%3])
+  // R7 reading shelf and independent lamps.
   rect(-2.07,-2.58,.04,.86,3.3,3.324,stone)
   solid(-.45,3.39,.051,.89,.132,1.38,linen)
   b(-.96,4.38,.148,.035,2.11,1.39,glass,0,'glass');hit(-.96,4.38,.148,.035,2.11,1.39,true)
@@ -734,7 +728,7 @@ export function house(ctx,settings) {
   b(5.55,3.91,-5.33,1.59,.385,.14,linen)
   cyl(5.84,3.759,-3.44,.438,.072,oak);cyl(5.84,3.568,-3.44,.148,.33,slate)
   hit(5.84,3.58,-3.44,.73,.37,.73,true)
-  for(let x of [5.075,6.614])b(x,3.488,-3.44,.528,.156,.54,0x859486)
+  // R7 places two independent zabuton and their actual seat targets here.
   for(let j=0;j<3;j++)b(3.79+j*.057,4.72,-5.229,.052,2.84,.455,oak)
   // A thickened edge to the void gives the upstairs passage light. Paper pendants hang in the opening.
 for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,5.31,.28]])globe(x,y,z,r,1.08,6.36)
@@ -753,11 +747,9 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   detail=true
   bed(6.22,-1.02,3.3,1.76)
   b(6.2,3.969,-2.104,2.056,1.21,.109,oak)
-  b(6.21,4.421,-2.036,1.985,.036,.039,gold,0,'light')
+  b(6.21,4.421,-2.036,1.985,.036,.039,0xb6936e,0,'wood')
   seat(4.65,1.286,3.30,1.86,[4.66,4.53,2.36])
-  plant(6.59,3.30,.72,.19)
-  // Separate clickable lampshade added in index.js.
-  cyl(3.28,3.635,1.17,.044,.66,oak)
+  // R7 floor lamp and compact wardrobe keep the window/bed aisle clear.
   detail=false
   stairs(3.3)
   level(3)
@@ -865,9 +857,6 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   for(let i=0;i<25;i++)b(7.522+i*.198,2.963,-4.699,.011,.016,1.51,oak)
   for(let i of [-1,1]){
     let x=14.87+i*1.32
-    cyl(x,.565,-2.146,.079,.029,0x665749,'metal')
-    cyl(x,.843,-2.146,.164,.017,brass)
-    cyl(x,1.106,-2.146,.164,.012,brass)
     cloth(14.87+i*.495,.667,-2.291,.902,.424,.221,0xf2e8d5,0,-.176,-.018*i,.081,.005)
   }
   // grain and shadow gaps to the floating washstand
@@ -885,11 +874,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   for(let t=0;t<3;t++)b(17.367,.914+.042*t,-1.349,.267,.039,.36,t===0?0x747e62:linen,-.02*t)
   b(16.9,2.91,.142,8.798,.051,.094,oak)
   // Tones and texture behind the paper screens.
-  for(const i of [-1,1]){
-    let x=5.35+i*.189
-    b(x,3.446,-3.48,.297,.018,.235,oak)
-  }
-  for(let j=0;j<2;j++)cup(5.66+j*.351,3.797,-3.454+j*.031,.041,0x5f6256)
+  sleepDetails({b,beam,cyl,round,grid,lathe,tube})
   b(4.856,4.829,-2.365,.312,2.9,.096,oak)
   b(6.836,4.83,-2.365,.312,2.9,.096,oak)
   b(5.89,4.846,-2.412,1.823,2.862,.092,0xede7d7,0,'cloth')
@@ -975,7 +960,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
     b(-5.625,y,-2.31,.18,.103,6.636,trim)
     b(7.427,y,-2.31,.18,.103,6.636,trim)
   }
-  for(let x of [-3.93,-.987])curtain(x-.535,x+.526,.798,3.806,5.85)
+  for(let x of [-.987])curtain(x-.535,x+.526,.798,3.806,5.85)
   // Miscellaneous service details, porch stoop, mail slot and drain grids
   b(0,.05,1.27,2.374,.10,.75,0x938878,0,'stone')
   b(.017,.082,1.829,2.417,.036,.365,0xab9f8f,0,'stone')
@@ -1014,8 +999,8 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   }
   crown(10.71,1.391,-.78,.185,1.424,.152,0x573526)
   for(let i=0;i<18;i++)crown(12.75+.48*i,.26,1.12,.47,.32,.382,0x57703d)
-  // The curved window needs separate jambs and a continuous drip edge.
-  for(let i=-3;i<=3;i++){
+  // Seven mullions and both end jambs stay structural with either curtain position.
+  for(let i=-4;i<=4;i++){
     const a=angle*i/4
     b(4.6+R*Math.sin(a),4.966,cz+R*Math.cos(a),.045,1.86,.133,slate,a)
   }

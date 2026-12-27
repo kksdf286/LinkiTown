@@ -106,11 +106,15 @@ export function makeSurfaces(weather,settings,lighting){
       m.onBeforeCompile=shader=>{
         shader.uniforms.houseDay={get value(){return weather?.daylight??0}}
         shader.uniforms.homeLights={get value(){return settings.living?1:0}}
-        shader.uniforms.sleepLight={get value(){return settings.bedside?1:0}}
+        shader.uniforms.sleepLight={get value(){return settings.bedside===false?0:1}}
+        shader.uniforms.sleepRight={get value(){return settings.masterRightLit===false?0:1}}
+        shader.uniforms.westLamp={get value(){return settings.westBedLit===false?0:1}}
+        shader.uniforms.bayLamp={get value(){return settings.bayBedLit===false?0:1}}
+        shader.uniforms.deskLamp={get value(){return settings.westDeskLit===false?0:1}}
         shader.uniforms.readLight={get value(){return settings.bowLit?1:0}}
         shader.uniforms.mirrorLight={get value(){return settings.vanity?1:0}}
         shader.vertexShader=`attribute vec3 sunlit;
-          uniform float houseDay,homeLights,sleepLight,readLight,mirrorLight;
+          uniform float houseDay,homeLights,sleepLight,sleepRight,westLamp,bayLamp,deskLamp,readLight,mirrorLight;
         `+shader.vertexShader.replace('#include <color_vertex>',`
           #include <color_vertex>
           vec3 p=position;
@@ -118,7 +122,11 @@ export function makeSurfaces(weather,settings,lighting){
           if(p.y<3.13 && p.z<1. && p.x>-.65 && p.x<7.4)
             power=mix(.255,1.,homeLights);
           if(p.y<3.04 && p.x>12.44 && p.x<18.)
-            power=mix(.205,1.,sleepLight);
+            power=mix(.31,1.,mix(sleepLight,sleepRight,smoothstep(13.47,16.31,p.x)));
+          if(p.y>3.31 && p.y<6.35 && p.x< -2.21 && p.z> -2.61)
+            power=mix(.44,1.,mix(westLamp,deskLamp,smoothstep(-1.91,.48,p.z)));
+          if(p.y>3.31 && p.y<6.35 && p.x>4.62 && p.z> -2.16 && p.z<-.50)
+            power=mix(.45,1.,bayLamp);
           if(p.y>3.32 && p.y<6.35 && p.x>2.9 && p.z>-.5 && p.x<7.35)
             power=mix(.485,1.,readLight);
           if(p.y<3.12 && p.x<-.67 && p.x> -2.4 && p.z< -1.84 && p.z> -4.06)
@@ -126,7 +134,7 @@ export function makeSurfaces(weather,settings,lighting){
           vColor.rgb=mix(vColor.rgb*power,sunlit*mix(power,1.,.8),houseDay);
         `)
       }
-      m.customProgramCacheKey=()=>'motoazabu-daylight-v1'
+      m.customProgramCacheKey=()=>'motoazabu-daylight-bedroom-v2'
       if(kind==='glass')lighting?.finish?.(m,'glass')
       const type={wood:'wood',cloth:'fabric',rug:'fabric',stone:'stone',solid:'paint',plaster:'paint',
         paint:'paint',metal:'iron',iron:'iron'}[kind]
