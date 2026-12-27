@@ -9,6 +9,7 @@ import {createLounge} from './lounge.js'
 import {createKitchen} from './kitchen.js'
 import {createBedrooms,BEDROOM_DEFAULTS} from './bedrooms.js'
 import {createHouseFinish} from './finish-details.js'
+import {createGarden,isGardenOutdoor,isRoofOutdoor} from './garden.js'
 
 // All coordinates are local to hill-n2. The town owns transforms, movement and audio.
 export function createShop(ctx){
@@ -46,8 +47,6 @@ export function createShop(ctx){
     ctx.interact(mesh,action,range)
   }
   const rest=(eye,look)=>()=>ctx.rest(eye,look)
-  target(9.325,.532,.72,2.78,.092,.65,rest([9.32,1.205,.72],[10.69,1.71,-.75]))
-  target(4.66,7.032,-.15,2.21,.073,.68,rest([4.66,7.67,-.15],[4.66,7.65,2.38]))
 
   // One controller owns the four sashes, physical segments and settling.
   // An immediate command wins over a late storage read, while only the
@@ -65,6 +64,7 @@ export function createShop(ctx){
   const lounge=createLounge(ctx,settings,change,carry)
   const kitchen=createKitchen(ctx,settings,change,carry)
   const rooms=createBedrooms(ctx,settings,change,carry)
+  const garden=createGarden(ctx,settings,carry)
   const life=living(ctx,settings,change,target,rest)
   // The shared fixed-furniture penumbra is baked after modular furniture.
   // Split upper-floor panels around the stair/atrium; never shadow the void.
@@ -96,19 +96,24 @@ export function createShop(ctx){
       lounge.update(p,dt,resting,view)
       kitchen.update(p,dt,resting,view,muted)
       rooms.update(p,dt,resting,view)
+      garden.update(p,dt,resting,view)
       life.update(p,dt)
       const next=Math.max(0,Math.min(1,width+(settings.curtains?1:-1)*dt*1.65))
       if(next!==width){width=next;model.curtainWidth(width)}
-      const outside=!inside||!p||p.y>=6.48||
+      const terraceRoof=!!p&&p.y>=6.49
+      const outside=!inside||!p||isGardenOutdoor(p)||isRoofOutdoor(p)||
         (p.y<3.2&&((p.x< -2.51&&p.z> -3.32)||p.z>1))
       // Use actual sash progress, not a requested endpoint. The air gap
       // is outdoors; softly transition at the track without altering the
       // isolated east suite or the upper storey as the ground door moves.
       const room=.29+.27*door.closure
-      let isolation=p?.x>12.48?.64:p?.y>=3.2?.56:room
-      if(p&&p.y<3.2&&p.x>7.10&&p.x<=12.48&&p.z> -3.8){
+      let isolation=terraceRoof?.19:p?.x>12.48?.64:p?.y>=3.2?.56:room
+      if(p&&p.y<3.2&&p.x>7.10&&p.x<=12.48){
+        // The rear gallery remains enclosed (z<=-3.77); a 0.51m
+        // veranda under the eave is outside but receives no vertical rain.
         const t=Math.max(0,Math.min(1,(p.x-7.10)/.39))
-        isolation=room*(1-t*t*(3-2*t))
+        if(p.z> -3.26)isolation=room*(1-t*t*(3-2*t))
+        else if(p.z> -3.77)isolation=room*(1-t)+.14*t
       }
       if(p&&p.y<1&&Math.abs(p.x)<.90&&p.z>=ENTRY.z-.27&&p.z<1){
         const outsideVestibule=p.z>ENTRY.z

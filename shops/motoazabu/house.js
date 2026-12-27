@@ -497,17 +497,12 @@ export function house(ctx,settings) {
   // A courtyard occupied every day, with a covered return path.
   rect(7.40,-3.77,12.4,1.56,0,.036,0x87896b)
   rect(7.4,-3.77,9.64,1.41,.036,.06,oak)
-  for(let j=0;j<15;j++)b(7.47+j*.149,.064,-1.176,.14,.008,5.15,j%2?0xc28c5c:0xcb996c)
-  for(let j=0;j<3;j++)b(9.98+.68*j,.062,-2.66,.63,.051,.785,stone)
-  solid(9.325,.281,.72,2.72,.432,.62,oak,true)
-  b(9.325,.532,.72,2.78,.102,.65,floor,0,'matte')
-
+  // R9 owns the planks, stepping stones and playable bench. Preserve 40 UV draws.
+  for(let i=0;i<40;i++)rnd()
   solid(9.94,.473,1.395,4.89,.866,.143,stone)
   for(let j=0;j<45;j++)b(7.536+j*.109,1.139,1.39,.039,.59,.098,oak,.22)
   b(9.94,1.452,1.395,4.89,.055,.15,oak)
-  cyl(11.6,1.58,-3.31,.017,3,dark)
-  for(let v=0;v<16;v++)cyl(11.6,.25+v*.174,-3.31,.063,.05,oak)
-  cyl(11.6,.14,-3.31,.38,.21,slate)
+  for(let i=0;i<36;i++)rnd() // R9 individual rain-chain cups
   // Leaves are folded geometry, grouped once, no billboard planes.
   function leaf(p,L,a,rise,c,wide=false){
     const x=p[0],y=p[1],z=p[2],dx=Math.cos(a)*L,dz=Math.sin(a)*L
@@ -521,49 +516,6 @@ export function house(ctx,settings) {
     const pool=layer.userData.leaves??={pos:[],col:[]}
     pool.pos.push(...a,...d,...c);let t=color.set(clr)
     pool.col.push(t.r,t.g,t.b,t.r,t.g,t.b,t.r,t.g,t.b)
-  }
-  function maple(X,Z,S,autumn=false){
-    const P=(x,y,z)=>[X+x*S,.032+y*S,Z+z*S]
-    const palette=autumn?[0x977029,0xb84615,0x872f18,0xbb6f25,0xce8536,0xd04d20,0xb64717]:[0x779045,0x93ad44,0x667c31,0x789b3e,0x516423,0x828e3d]
-    let bark=0x514030
-    for(let h=0;h<4;h++){
-      let a=h*2.41+1.23
-      let k=.33+rnd()*.51,H=2.68+rnd()*1.62,ex=Math.cos(a)*k,ez=Math.sin(a)*k
-      let last=P((h-.5)*.066,0,(h-.5)*.035)
-      for(let i=1;i<=6;i++){
-        let f=i/6,here=P(ex*f**1.6+.08*Math.sin(f*6+h),H*f,ez*f**1.2+.06*Math.sin(f*4))
-        beam(last,here,S*(.057-.007*i),bark,'twig',S*(.05-.007*i),8)
-        if(i>1){
-          for(let j=0;j<2;j++){
-            let b=a+2.21*i+j*2.9,dir=V(Math.cos(b),0,Math.sin(b)),len=(.61+rnd()*.81)*(i===6 ? .64 : 1)*S
-            let trunk=v(here),joint=trunk.clone().addScaledVector(dir,len*.46)
-            joint.y+=(.19+rnd()*.49)*S
-            beam(here,joint.toArray(),.022*S,bark,'twig',.012*S,6)
-            for(let n=-1;n<=1;n++){
-              let angle=b+n*.64,x=joint.x+Math.cos(angle)*len*.57,z=joint.z+Math.sin(angle)*len*.57,y=joint.y+(.105+rnd()*.373)*S
-              beam(joint.toArray(),[x,y,z],.011*S,bark,'twig',.0037*S,5)
-              for(let r=0;r<4;r++){
-                let A=b+r*2.40,d=S*(.125+.30*rnd()),tx=x+d*Math.cos(A),tz=z+d*Math.sin(A),ty=y+S*(rnd()*.32-.196)
-                beam([x,y,z],[tx,ty,tz],.0035*S,bark,'twig',.0014*S,4)
-                for(let k=0;k<6;k++){
-                  let q=A+2.4*k,l=(.082+.125*rnd())*S
-                  let bx=tx+(.5-rnd())*.21*S,bz=tz+(.5-rnd())*.21*S,by=ty+(.5-rnd())*.125*S
-                  const tint=pick(palette)
-                  for(let j=-1;j<=1;j++){
-                    let m=q+j*.59,len=l*(1-Math.abs(j)*.245)
-                    const u=len*Math.sin(m),w=len*Math.cos(m),r=len*(rnd()-.43)
-                    const tip=[bx+w,by+r,bz+u],base=[bx,by,bz]
-                    petals(base,[bx+w*.47+u*.196,by+len*.16,bz+u*.47-w*.196],tip,tint)
-                    petals(tip,[bx+w*.43-u*.211,by+len*.09,bz+u*.43+w*.211],base,tint)
-                  }
-                }
-              }
-            }
-          }
-        }
-        last=here
-      }
-    }
   }
   function rock(x,y,z,r,s,t,c){
     const g=new T.IcosahedronGeometry(1,1);let p=g.attributes.position
@@ -597,30 +549,18 @@ export function house(ctx,settings) {
     }
   }
   detail=true
-  maple(10.71,-.796,1.04,true)
-  for(let j=0;j<35;j++){
-    let x=10+rnd()*2.18,z=-2.069+rnd()*2.831,r=.14+.276*rnd()
-    rock(x,.107,z,r,r*.57,r*.917,pick([0x57613b,0x657036,0x656257,0x807666]))
-  }
-  for(let j=0;j<20;j++)clump(9.95+rnd()*2.12,-2.01+rnd()*2.795,.75+rnd()*.64,j%5===0)
+  // Removed original tree, equal-scattered rocks and all courtyard shrubs.
+  for(let i=0;i<27681;i++)rnd()
   b(16.92,.066,1.12,9.02,.126,1.01,soil)
   for(let i=0;i<26;i++){
     const x=12.76+.332*i,z=1.024+rnd()*.24
     rock(x,.135,z,.32,.166,.28,0x757261)
     clump(x,z,.76+rnd()*.62,i%3===1)
   }
-  for(let j=0;j<480;j++){
-    let x=9.74+rnd()*2.62,z=-2.189+rnd()*3.1
-    let h=.061+rnd()*.24
-    petals([x,.023,z],[x+.016,.025,z+.029],[x+rnd()*.108,h,z+.023],0x81904b)
-  }
-  for(let j=0;j<31;j++){
-    let x=7.81+rnd()*1.78,z=-3.51+rnd()*3.52
-    leaf([x,.098,z],.043+rnd()*.083,rnd()*6,.013,0xae5a32)
-  }
-
+  for(let i=0;i<2075;i++)rnd() // R9 leaves and ground cover
   detail=false
   for(const [x,z] of [[7.91,1.21],[10.13,.07],[9.89,-3.31],[12.05,1.14],[16.4,1.52],[20.96,1.43]]){
+    if(x<12.4){for(let i=0;i<6;i++)rnd();continue} // R9 courtyard lamps
     b(x,.25,z,.18,.5,.18,dark);lamp(x,.456,z,.19,.146,.19);b(x,.55,z,.22,.04,.22,dark)
   }
   function stairs(y){
@@ -760,11 +700,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
   }
   arc(6.478,.167,.258,trim)
   b(-1.89,6.475,1.029,7.47,.16,.22,trim)
-  for(let i=0;i<21;i++){
-    const z=-4.02+i*.242
-    if(z< -2.55||z>.43)b(.9,6.546,z,12.83,.009,.014,stone)
-    else {b(-2.56,6.546,z,5.90,.009,.014,stone);b(5.316,6.546,z,3.98,.009,.014,stone)}
-  }
+  for(let i=0;i<66;i++)rnd() // R9 staggered weatherproof pavers
   function fence(x,z,len,side=false){
     const n=Math.ceil(len/.186)
     for(let j=0;j<=n;j++)b(x+(side?0:j*len/n-len/2),7.075,z+(side?j*len/n-len/2:0),.027,1.07,.027,slate)
@@ -778,19 +714,12 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
     b(x,7.07,z,.028,1.06,.028,slate,t);hit(x,7.08,z,.186,1.08,.186,true)
   }
   hit(1.436,7.06,-4.8,.071,1.04,1.4,true); b(1.436,7.57,-4.8,.07,.068,1.4,slate)
-  // Raised clear hatch, hinge along north edge. The walking lane below remains open.
-  for(let i=0;i<=1;i++){
-    const x=-4+i*5.4
-    beam([x,6.57,-5.43],[x,8.67,-4.77],.033,slate)
-  }
-  shape(new T.BoxGeometry(5.4,2.2,.04).rotateX(.305),-1.3,7.62,-5.1,glass,0,'glass')
-  b(-1.3,8.67,-4.77,5.46,.064,.063,slate)
+  // R9 canopy now protects the real stair opening; 8 UV draws preserved.
+  for(let i=0;i<8;i++)rnd()
   solid(6.51,6.95,-4.82,1.17,.82,.65,trim)
   for(let i=0;i<3;i++)b(6.13+i*.37,6.95,-4.48,.285,.45,.05,slate)
-  solid(4.66,6.775,-.15,2.18,.45,.64,oak,true)
-  b(4.66,7.032,-.15,2.22,.075,.68,floor,0,'matte')
-
-  for(let x of [-4.8,-3.88,6.51])plant(x,6.54,.13,.245)
+  // R9 two individual outdoor seats, pots and table.
+  for(let i=0;i<835;i++)rnd()
   detail=true
   // Upholstery: welting, linen throw on seat, side table and a stitched journal.
   function piping(x,y,z,w,d,r,c){
@@ -993,11 +922,7 @@ for(let [x,z,y,r] of [[1.26,-1.75,4.55,.386],[2.021,-.58,3.70,.457],[2.78,-1.74,
     bake(g,'leaves')
     canopy.push(g)
   }
-  for(let j=0;j<24;j++){
-    const a=j*2.4,h=2.32+rnd()*2.65,r=.34+(5.1-h)*.425
-    crown(10.69+r*Math.cos(a),h,-.71+r*Math.sin(a),.837,.534,.74,pick([0xb64819,0xb4762b,0x8b4024]))
-  }
-  crown(10.71,1.391,-.78,.185,1.424,.152,0x573526)
+  for(let i=0;i<48;i++)rnd() // R9 reduced palmate-leaf LOD, not solid crown blobs.
   for(let i=0;i<18;i++)crown(12.75+.48*i,.26,1.12,.47,.32,.382,0x57703d)
   // Seven mullions and both end jambs stay structural with either curtain position.
   for(let i=-4;i<=4;i++){
