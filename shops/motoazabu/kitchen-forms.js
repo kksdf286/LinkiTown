@@ -8,19 +8,21 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const WHITE=0xe8e2d2, INK=0x39433c, BRASS=0xb59a66, OAK=0xa37b55
 export const colors={WHITE,INK,BRASS,OAK}
 export function kitchenForms(ctx){
+  // Encode each part's linear base tint in its vertices, so every rigid
+  // assembly batches by finish, not by the dozens of food/trim colours.
   const mats=new Map()
-  function mat(c,s='paint'){
-    const k=String(c)+s
+  function mat(s='paint'){
+    const k=s
     if(!mats.has(k)){
       // Vertex-baked material works in both the room AND the separate unlit
       // first-person pass. Emissive levels remain local to a tiny lamp/lens.
-      const m=new T.MeshBasicMaterial({color:c,vertexColors:true});m.userData.kitchenSurface=s
+      const m=new T.MeshBasicMaterial({color:0xffffff,vertexColors:true});m.userData.kitchenSurface=s
       mats.set(k,m)
     }
     return mats.get(k)
   }
   function mesh(parent,g,c,x,y,z,kind='paint'){
-    const n=g.attributes.normal,pos=g.attributes.position,colors=[],tone=new T.Color()
+    const n=g.attributes.normal,pos=g.attributes.position,colors=[],base=new T.Color(c)
     for(let i=0;i<pos.count;i++){
       const ny=n.getY(i),nx=n.getX(i),nz=n.getZ(i),a=pos.getX(i),b=pos.getY(i),d=pos.getZ(i)
       let f=.69+.22*Math.max(0,ny)+.09*Math.max(0,-nx)+.08*Math.max(0,nz)
@@ -28,10 +30,10 @@ export function kitchenForms(ctx){
       if(kind==='ceramic'||kind==='glass')f+=.14*Math.pow(Math.max(0,-.45*nx+.62*ny+.62*nz),13)
       if(kind==='wood')f+=.027*Math.sin(a*67.2+d*8.2+.9*Math.sin(18*b+11*d))
       if(kind==='emissive')f=1.16
-      tone.setRGB(f,f,f);colors.push(tone.r,tone.g,tone.b)
+      colors.push(base.r*f,base.g*f,base.b*f)
     }
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    const o=new T.Mesh(g,mat(c,kind));o.position.set(x,y,z);parent.add(o);return o
+    const o=new T.Mesh(g,mat(kind));o.position.set(x,y,z);parent.add(o);return o
   }
   const group=(p,x=0,y=0,z=0,name='')=>{const g=new T.Group();g.position.set(x,y,z);g.name=name;p?.add(g);return g}
   function box(p,x,y,z,w,h,d,c,k='paint',rad=0){

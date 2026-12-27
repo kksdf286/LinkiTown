@@ -83,7 +83,7 @@ export function createKitchen(ctx,settings,change,carry){
   lathe(stand,0,.055,0,[[.045,0],[.069,0],[.069,.006],[.045,.006]],0xa7a28e,'metal',20);pack(stand);pack(cone)
   // Actual stream joins the moving spout and the cup; never passes through
   // counter height. Two different tones depict water vs cold milk.
-  const stream=cylinder(world,0,0,0,.0036,.0048,1,0xc4ae86,'glass',10)
+  const stream=cylinder(world,0,0,0,.0036,.0048,1,0xffffff,'glass',10)
   stream.position.copy(BAR);stream.scale.y=.01;stream.name='r6-pour-stream';stream.material=stream.material.clone();stream.visible=false
   const filtered=cylinder(world,BAR.x,BAR.y+.06,BAR.z,.0025,.0022,1,0x865137,'glass',8)
   filtered.name='r6-filtered-coffee';filtered.scale.y=.04;filtered.visible=false
